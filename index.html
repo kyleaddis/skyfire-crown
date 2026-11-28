@@ -501,15 +501,218 @@ const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
 })();
 const clouds = [];
 for (let i = 0; i < 11; i++) clouds.push({ x: rand(0, W), y: rand(40, H), s: rand(.6, 1.5), v: rand(8, 22), a: rand(.07, .16), top: i < 3 });
-function drawClouds(g, dt, top) {
+function drawClouds(g, dt, top, rgb = '255,240,255', boost = 1) {
   for (const c of clouds) {
     if (c.top !== top) continue;
     c.x += c.v * dt; if (c.x > W + 150) { c.x = -150; c.y = rand(40, H); }
-    g.fillStyle = `rgba(255,240,255,${c.a})`;
+    g.fillStyle = `rgba(${rgb},${Math.min(.5, c.a * boost)})`;
     for (const [ox, oy, r] of [[0, 0, 40], [35, -10, 32], [-35, 5, 30], [65, 8, 24], [-62, 12, 20]]) {
       g.beginPath(); g.arc(c.x + ox * c.s, c.y + oy * c.s, r * c.s, 0, TAU); g.fill();
     }
   }
+}
+
+/* ---------------- Arena themes: each rival's home sky (the title screen keeps the default sky) ---------------- */
+const THEMES = {
+  ember:   { name: 'Ember Peaks', sky: ['#2a0a12', '#7a1e1e', '#d9542a', '#ffb04a'], stars: 30,
+             glow: { x: 480, y: 640, r: 470, c: '255,140,60', a: .55 }, horizon: 'volcano', hz: 'rgba(45,12,18,.88)',
+             cloud: '255,180,140', amb: 'ember',
+             isl: { top: ['#6b5552', '#3d2c2c'], edge: '#22161a', cliff: ['#3b2a26', '#1c120f'], dots: ['#ff7a2f', '#ffd166'], kinds: ['lava', 'obsidian'], tree: 'stump' } },
+  tide:    { name: 'Coral Coast', sky: ['#0b2a4a', '#1f6f9a', '#4fc3c9', '#c4f5ea'], stars: 0,
+             glow: { x: 790, y: 95, r: 230, c: '255,250,220', a: .85 }, horizon: 'waves', hz: 'rgba(18,90,130,.8)',
+             cloud: '240,255,255', amb: 'bubble',
+             isl: { top: ['#f6e4ae', '#d6b064'], edge: '#b08a45', cliff: ['#9c7a4a', '#6a5030'], dots: ['#ff9ec7', '#ffffff', '#ffb38a'], kinds: ['beach', 'coral'], tree: 'palm', rim: 'rgba(90,225,230,.55)' } },
+  storm:   { name: 'Thunder Cliffs', sky: ['#151a28', '#2f3a55', '#56658a', '#8f9cb8'], stars: 0,
+             glow: null, horizon: 'peaks', hz: 'rgba(22,26,42,.88)', cloud: '205,215,240', cloudBoost: 1.9, amb: 'wind', lightning: true,
+             isl: { top: ['#c3cde0', '#8390b0'], edge: '#4d5a7a', cliff: ['#5a6582', '#353d55'], dots: ['#ffffff', '#dfe6f5'], kinds: ['windmill', 'rocks'], tree: 'pine' } },
+  glimmer: { name: 'Starfall Sky', sky: ['#04021a', '#140c40', '#2e1a6a', '#5a3596'], stars: 260, aurora: true,
+             glow: { x: 170, y: 100, r: 200, c: '220,230,255', a: .8 }, horizon: 'crystals', hz: 'rgba(18,8,48,.88)',
+             cloud: '190,170,255', amb: 'sparkle',
+             isl: { top: ['#7a5cc4', '#43308a'], edge: '#2a1a5a', cliff: ['#3a2870', '#1e1440'], dots: ['#9ff3ff', '#fff27a', '#ffffff'], kinds: ['crystal', 'observatory'], tree: 'glowtree' } },
+  moss:    { name: 'Greenwood Canopy', sky: ['#0f3324', '#2a6638', '#7fb852', '#f0e49a'], stars: 0,
+             glow: { x: 820, y: 80, r: 240, c: '255,240,180', a: .7 }, horizon: 'trees', hz: 'rgba(14,48,24,.88)',
+             cloud: '235,255,225', amb: 'firefly',
+             isl: { top: ['#9be87a', '#46a144'], edge: '#2f7a30', cliff: ['#7a5240', '#4a3328'], dots: ['#ff9ec7', '#ffe066', '#ffffff'], kinds: ['forest', 'mushroom', 'pond'], tree: 'round' } },
+  gold:    { name: 'Royal Sunrise', sky: ['#3a1d5a', '#a0447a', '#f29a5e', '#ffe3a0'], stars: 25, rays: true,
+             glow: { x: 480, y: 560, r: 480, c: '255,220,140', a: .7 }, horizon: 'castle', hz: 'rgba(70,25,60,.82)',
+             cloud: '255,235,220', amb: 'petal',
+             isl: { top: ['#fff4d6', '#e3c27a'], edge: '#b08a2e', cliff: ['#c9a86a', '#8a6a30'], dots: ['#ff9ec7', '#ffd23f', '#ffffff'], kinds: ['garden', 'ruins'], tree: 'hedge' } }
+};
+const skyCache = {};
+function themeSky(key) {
+  if (skyCache[key]) return skyCache[key];
+  const th = THEMES[key], c = document.createElement('canvas'); c.width = W; c.height = H;
+  const b = c.getContext('2d');
+  const gr = b.createLinearGradient(0, 0, 0, H);
+  th.sky.forEach((col, i) => gr.addColorStop([0, .4, .75, 1][i], col));
+  b.fillStyle = gr; b.fillRect(0, 0, W, H);
+  for (let i = 0; i < th.stars; i++) { b.fillStyle = `rgba(255,255,240,${rand(.2, .95)})`; b.beginPath(); b.arc(rand(0, W), rand(0, H * .62), rand(.4, 1.6), 0, TAU); b.fill(); }
+  if (th.aurora) {
+    for (let k = 0; k < 3; k++) {
+      const col = ['120,255,200', '160,120,255', '100,200,255'][k];
+      b.beginPath(); b.moveTo(0, 120 + k * 40);
+      for (let x = 0; x <= W; x += 20) b.lineTo(x, 120 + k * 40 + Math.sin(x * .008 + k * 2) * 40);
+      for (let x = W; x >= 0; x -= 20) b.lineTo(x, 190 + k * 40 + Math.sin(x * .008 + k * 2 + .6) * 40);
+      b.closePath(); b.fillStyle = `rgba(${col},.1)`; b.fill();
+    }
+  }
+  if (th.glow) {
+    const { x, y, r, c: col, a } = th.glow, mg = b.createRadialGradient(x, y, 5, x, y, r);
+    mg.addColorStop(0, `rgba(${col},${a})`); mg.addColorStop(.3, `rgba(${col},${a * .45})`); mg.addColorStop(1, `rgba(${col},0)`);
+    b.fillStyle = mg; b.beginPath(); b.arc(x, y, r, 0, TAU); b.fill();
+  }
+  if (th.rays) {
+    b.save(); b.translate(th.glow.x, th.glow.y); b.fillStyle = 'rgba(255,240,200,.07)';
+    for (let i = 0; i < 16; i++) { b.rotate(TAU / 16); b.beginPath(); b.moveTo(0, 0); b.lineTo(-45, -700); b.lineTo(45, -700); b.closePath(); b.fill(); }
+    b.restore();
+  }
+  paintHorizon(b, th);
+  return (skyCache[key] = c);
+}
+function paintHorizon(b, th) {
+  b.fillStyle = th.hz;
+  switch (th.horizon) {
+    case 'volcano': {
+      b.beginPath(); b.moveTo(0, H);
+      for (let x = 0; x <= W; x += 40) b.lineTo(x, H - 50 - Math.abs(Math.sin(x * .02)) * 40 - Math.random() * 15);
+      b.lineTo(W, H); b.fill();
+      for (const [cx, w, h] of [[220, 300, 190], [730, 260, 160]]) {
+        b.fillStyle = th.hz; b.beginPath(); b.moveTo(cx - w / 2, H); b.lineTo(cx - 28, H - h); b.lineTo(cx + 28, H - h); b.lineTo(cx + w / 2, H); b.fill();
+        const lg = b.createRadialGradient(cx, H - h, 2, cx, H - h, 70); lg.addColorStop(0, 'rgba(255,190,80,.9)'); lg.addColorStop(1, 'rgba(255,90,30,0)');
+        b.fillStyle = lg; b.beginPath(); b.arc(cx, H - h, 70, 0, TAU); b.fill();
+        b.strokeStyle = 'rgba(255,120,40,.7)'; b.lineWidth = 3;
+        for (const dx of [-12, 10]) { b.beginPath(); b.moveTo(cx + dx, H - h + 4); b.quadraticCurveTo(cx + dx * 3, H - h * .5, cx + dx * 5, H - 20); b.stroke(); }
+        b.fillStyle = 'rgba(90,60,70,.35)';
+        for (let i = 0; i < 6; i++) { b.beginPath(); b.arc(cx + i * 14 - 10, H - h - 30 - i * 26, 18 + i * 6, 0, TAU); b.fill(); }
+      }
+      break;
+    }
+    case 'waves': {
+      b.fillRect(0, H - 95, W, 95);
+      b.strokeStyle = 'rgba(255,255,255,.3)'; b.lineWidth = 2;
+      for (let k = 0; k < 4; k++) { b.beginPath(); for (let x = 0; x <= W; x += 10) b.lineTo(x, H - 85 + k * 22 + Math.sin(x * .03 + k) * 5); b.stroke(); }
+      b.fillStyle = 'rgba(255,255,230,.7)';
+      for (let i = 0; i < 30; i++) b.fillRect(700 + rand(-90, 90), H - 90 + rand(0, 80), rand(4, 14), 2); // sun glints on the sea
+      break;
+    }
+    case 'peaks': {
+      for (let layer = 0; layer < 2; layer++) {
+        b.fillStyle = layer ? th.hz : 'rgba(40,46,70,.6)';
+        b.beginPath(); b.moveTo(0, H);
+        for (let x = -40; x <= W + 40; x += 70) { const h = rand(80, 190) - layer * 40; b.lineTo(x, H - h); b.lineTo(x + 35, H - h * rand(.4, .6)); }
+        b.lineTo(W, H); b.fill();
+      }
+      break;
+    }
+    case 'crystals': {
+      b.beginPath(); b.moveTo(0, H); for (let x = 0; x <= W; x += 60) b.lineTo(x, H - 40 - Math.abs(Math.sin(x * .01)) * 30); b.lineTo(W, H); b.fill();
+      for (let i = 0; i < 16; i++) {
+        const x = rand(0, W), h = rand(60, 200), w = rand(14, 30);
+        b.fillStyle = th.hz; b.beginPath(); b.moveTo(x - w / 2, H); b.lineTo(x, H - h); b.lineTo(x + w / 2, H); b.fill();
+        b.strokeStyle = 'rgba(180,230,255,.35)'; b.lineWidth = 1.5; b.beginPath(); b.moveTo(x, H - h); b.lineTo(x + w / 2, H); b.stroke();
+      }
+      break;
+    }
+    case 'trees': {
+      for (let layer = 0; layer < 2; layer++) {
+        b.fillStyle = layer ? th.hz : 'rgba(30,80,40,.55)';
+        for (let x = -20; x <= W + 40; x += rand(40, 70)) { const r = rand(38, 70); b.beginPath(); b.arc(x, H - 30 - layer * -18 + rand(-8, 8) - (layer ? 0 : 40), r, 0, TAU); b.fill(); }
+      }
+      b.fillRect(0, H - 40, W, 40);
+      break;
+    }
+    case 'castle': {
+      b.beginPath(); b.moveTo(0, H); for (let x = 0; x <= W; x += 60) b.lineTo(x, H - 40 - Math.sin(x * .008) * 25); b.lineTo(W, H); b.fill();
+      b.fillRect(300, H - 120, 360, 120); // castle wall
+      for (let x = 300; x < 660; x += 24) b.fillRect(x, H - 132, 14, 12); // battlements
+      for (const [x, w, h] of [[300, 50, 190], [610, 50, 190], [420, 44, 230], [496, 44, 230], [458, 46, 270]]) {
+        b.fillStyle = th.hz; b.fillRect(x, H - h, w, h);
+        b.beginPath(); b.moveTo(x - 6, H - h); b.lineTo(x + w / 2, H - h - 50); b.lineTo(x + w + 6, H - h); b.fill();
+        b.fillStyle = 'rgba(255,210,90,.85)'; b.beginPath(); b.moveTo(x + w / 2, H - h - 50); b.lineTo(x + w / 2, H - h - 72); b.lineTo(x + w / 2 + 16, H - h - 66); b.lineTo(x + w / 2, H - h - 60); b.fill();
+        b.fillStyle = 'rgba(255,220,140,.55)'; b.fillRect(x + w / 2 - 4, H - h + 30, 8, 14); // lit window
+      }
+      break;
+    }
+  }
+}
+
+/* drifting ambient effects for each arena (embers, bubbles, wind, twinkles, fireflies, petals) */
+let AMB = [], ambKey = null;
+const LIGHT = { t: 6, flash: 0, bolt: null };
+function updateAmbient(key, dt, sounds) {
+  const th = THEMES[key];
+  if (key !== ambKey) { AMB = []; ambKey = key; LIGHT.t = rand(4, 7); LIGHT.flash = 0; }
+  if (!th) return;
+  const kind = th.amb, chance = r => Math.random() < r * dt;
+  if (kind === 'ember' && chance(16)) AMB.push({ k: 'ember', x: rand(0, W), y: H + 10, vx: rand(-12, 12), vy: rand(-45, -95), life: 7, s: rand(1.5, 3.2), ph: rand(0, 6) });
+  if (kind === 'bubble' && chance(6)) AMB.push({ k: 'bubble', x: rand(0, W), y: H + 10, vx: 0, vy: rand(-30, -60), life: 12, s: rand(3, 8), ph: rand(0, 6) });
+  if (kind === 'wind' && chance(5)) AMB.push({ k: 'wind', x: -150, y: rand(60, H - 40), vx: rand(500, 750), vy: 0, life: 3, s: rand(60, 150), ph: 0 });
+  if (kind === 'sparkle' && chance(9)) AMB.push({ k: 'sparkle', x: rand(0, W), y: rand(0, H * .8), vx: 0, vy: 0, life: 1, s: rand(2, 5), ph: 0 });
+  if (kind === 'firefly') {
+    if (AMB.filter(a => a.k === 'firefly').length < 18) AMB.push({ k: 'firefly', x: rand(0, W), y: rand(80, H), vx: rand(-20, 20), vy: rand(-20, 20), life: 1e9, s: rand(2, 3.5), ph: rand(0, 6) });
+    if (chance(1.4)) AMB.push({ k: 'leaf', x: rand(0, W), y: -10, vx: rand(10, 35), vy: rand(30, 55), life: 15, s: rand(4, 7), ph: rand(0, 6) });
+  }
+  if (kind === 'petal') {
+    if (chance(5)) AMB.push({ k: 'petal', x: rand(-50, W), y: -10, vx: rand(20, 50), vy: rand(35, 60), life: 15, s: rand(3, 5.5), ph: rand(0, 6) });
+    if (chance(4)) AMB.push({ k: 'sparkle', x: rand(0, W), y: rand(0, H * .8), vx: 0, vy: 0, life: 1, s: rand(2, 4), ph: 0, gold: true });
+  }
+  for (const a of AMB) {
+    a.life -= dt; a.ph += dt;
+    if (a.k === 'firefly') { a.vx += rand(-40, 40) * dt; a.vy += rand(-40, 40) * dt; a.vx = clamp(a.vx, -30, 30); a.vy = clamp(a.vy, -30, 30); }
+    a.x += (a.vx + (a.k === 'ember' || a.k === 'bubble' || a.k === 'leaf' || a.k === 'petal' ? Math.sin(a.ph * 2) * 15 : 0)) * dt; a.y += a.vy * dt;
+    if (a.k === 'firefly') { if (a.x < 0) a.x = W; if (a.x > W) a.x = 0; if (a.y < 60) a.vy = Math.abs(a.vy); if (a.y > H) a.vy = -Math.abs(a.vy); }
+    if (a.y < -20 || a.y > H + 20 || a.x > W + 200) a.life = 0;
+  }
+  AMB = AMB.filter(a => a.life > 0);
+  if (th.lightning) { // soft, friendly lightning far in the distance
+    LIGHT.t -= dt; LIGHT.flash = Math.max(0, LIGHT.flash - dt * 2.5);
+    if (LIGHT.t <= 0) {
+      LIGHT.t = rand(7, 13); LIGHT.flash = 1;
+      let x = rand(120, W - 120), y = 0; const pts = [[x, y]], end = rand(200, 330);
+      while (y < end) { y += rand(20, 40); x += rand(-30, 30); pts.push([x, y]); }
+      LIGHT.bolt = pts;
+      if (sounds) tone(55, .9, 'sine', .05, -15);
+    }
+  }
+}
+function drawAmbient(g, key) {
+  const th = THEMES[key]; if (!th) return;
+  for (const a of AMB) {
+    switch (a.k) {
+      case 'ember':
+        g.fillStyle = `rgba(255,${150 + (Math.sin(a.ph * 6) * 60 | 0)},60,${clamp(a.life / 2, 0, .9)})`; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill(); break;
+      case 'bubble':
+        g.strokeStyle = 'rgba(220,250,255,.5)'; g.lineWidth = 1.5; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(a.x - a.s * .35, a.y - a.s * .35, a.s * .25, 0, TAU); g.fill(); break;
+      case 'wind':
+        g.strokeStyle = 'rgba(235,245,255,.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(a.x, a.y);
+        g.quadraticCurveTo(a.x - a.s * .5, a.y - 6, a.x - a.s, a.y); g.stroke(); break;
+      case 'sparkle': {
+        const al = Math.sin((1 - a.life) * Math.PI);
+        g.globalAlpha = al; g.fillStyle = a.gold ? '#ffe08a' : '#e8f4ff'; star(g, a.x, a.y, a.s * 1.6, 4, .3, 0); g.fill(); g.globalAlpha = 1; break;
+      }
+      case 'firefly': {
+        const al = .35 + .65 * Math.max(0, Math.sin(a.ph * 2.2));
+        g.fillStyle = `rgba(232,255,122,${al * .25})`; g.beginPath(); g.arc(a.x, a.y, a.s * 4, 0, TAU); g.fill();
+        g.fillStyle = `rgba(245,255,170,${al})`; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill(); break;
+      }
+      case 'leaf': case 'petal':
+        g.save(); g.translate(a.x, a.y); g.rotate(a.ph * 2); g.fillStyle = a.k === 'leaf' ? 'rgba(140,200,80,.8)' : 'rgba(255,170,200,.85)';
+        g.beginPath(); g.ellipse(0, 0, a.s, a.s * .5, 0, 0, TAU); g.fill(); g.restore(); break;
+    }
+  }
+}
+// sky + lightning + ambient + low clouds for an arena (or the default title sky when key is null)
+function drawSceneBack(g, key, dt) {
+  const th = THEMES[key];
+  g.drawImage(th ? themeSky(key) : bg, 0, 0);
+  if (th && th.lightning && LIGHT.flash > 0 && LIGHT.bolt) {
+    g.save(); g.strokeStyle = `rgba(220,235,255,${LIGHT.flash})`; g.lineWidth = 3; g.shadowColor = '#bcd8ff'; g.shadowBlur = 16;
+    g.beginPath(); LIGHT.bolt.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.restore();
+    g.fillStyle = `rgba(200,220,255,${LIGHT.flash * .18})`; g.fillRect(0, 0, W, H);
+  }
+  drawClouds(g, dt, false, th ? th.cloud : undefined, th && th.cloudBoost || 1);
+  if (th) drawAmbient(g, key);
 }
 
 /* ---------------- Dragon drawing (top-down, facing +x) ---------------- */
@@ -828,6 +1031,7 @@ function startRound() {
   e.ai = { t: 0, strafe: Math.random() < .5 ? 1 : -1, want: 260, err: 0, fireT: 1, dodgeCd: 0,
     fire: L.fire / dm, turn: L.turn * (0.85 + 0.15 * dm), dodge: clamp(L.dodge * dm, 0, .7), spd: L.spd * (0.9 + 0.1 * dm), errMax: L.err / dm, spec: L.spec * dm };
   G = { p, e, shots: [], gems: [], gemT: 6, chargeT: rand(10, 13), tossT: rand(5, 7), fans: [], tosses: [], cd: 3.7, lastLabel: '', over: null, shake: 0, t: 0, hintT: r === 0 ? 7 : 0 };
+  G.theme = oppKey; // the arena looks like the rival's home
   G.islands = makeIslands(r);
   P = []; TX = [];
   mode = 'battle'; paused = false;
@@ -1020,8 +1224,9 @@ const ISLAND_SETS = [
   { speed: 34, sizes: [.9, .9] },         // faster drift
   { speed: 30, sizes: [1.1, .7, .7] }     // The Queen's Trial
 ];
-function buildIslandArt(R, kind) {
-  const pad = 26, S = Math.ceil(R * 2 + pad * 2), c = document.createElement('canvas'), k = 2;
+function buildIslandArt(R, kind, themeKey) {
+  const pal = (THEMES[themeKey] || THEMES.moss).isl;
+  const pad = 26, S = Math.ceil(R * 2.3 + pad * 2), c = document.createElement('canvas'), k = 2;
   c.width = c.height = S * k;
   const g = c.getContext('2d'); g.scale(k, k); g.translate(S / 2, S / 2 - 4);
   const n = 14, pts = [];
@@ -1032,55 +1237,131 @@ function buildIslandArt(R, kind) {
     for (let i = 1; i <= n; i++) { const p = pts[i % n], mm = mid(p, pts[(i + 1) % n]); g.quadraticCurveTo(p[0] * sc, p[1] * sc + dy, mm[0] * sc, mm[1] * sc + dy); }
     g.closePath();
   };
-  // rocky cliff underneath (seen just below the grass)
-  blob(1.0, 14); g.fillStyle = '#4a3328'; g.fill();
-  blob(1.0, 8); g.fillStyle = '#7a5240'; g.fill(); g.strokeStyle = '#3d2a20'; g.lineWidth = 2; g.stroke();
-  // grassy top
+  const spot = (f = .55) => { const a = rand(0, TAU), q = rand(0, R * f); return [Math.cos(a) * q, Math.sin(a) * q]; };
+  const circ = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+  if (pal.rim) { blob(1.13, 5); g.fillStyle = pal.rim; g.fill(); } // shallow water around beach islands
+  // cliff underneath, then the top surface
+  blob(1.0, 14); g.fillStyle = pal.cliff[1]; g.fill();
+  blob(1.0, 8); g.fillStyle = pal.cliff[0]; g.fill(); g.strokeStyle = pal.cliff[1]; g.lineWidth = 2; g.stroke();
   blob(1, 0);
   const gg = g.createRadialGradient(-R * .3, -R * .3, R * .1, 0, 0, R * 1.05);
-  gg.addColorStop(0, '#9be87a'); gg.addColorStop(1, '#46a144');
-  g.fillStyle = gg; g.fill(); g.strokeStyle = '#2f7a30'; g.lineWidth = 3; g.stroke();
+  gg.addColorStop(0, pal.top[0]); gg.addColorStop(1, pal.top[1]);
+  g.fillStyle = gg; g.fill(); g.strokeStyle = pal.edge; g.lineWidth = 3; g.stroke();
   blob(.62, -3); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill();
-  const spot = (f = .55) => { const a = rand(0, TAU), q = rand(0, R * f); return [Math.cos(a) * q, Math.sin(a) * q]; };
-  // a few flowers on every island
-  for (let i = 0; i < 9; i++) { const [x, y] = spot(.75); g.fillStyle = pick(['#ff9ec7', '#ffe066', '#ffffff', '#c9a7ff']); g.beginPath(); g.arc(x, y, 2, 0, TAU); g.fill(); }
-  if (kind === 'pond') {
-    g.fillStyle = '#3aa0d8'; g.beginPath(); g.ellipse(R * .1, R * .05, R * .32, R * .22, .3, 0, TAU); g.fill();
-    g.strokeStyle = '#2a7a5a'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(R * .02, -R * .03, R * .12, R * .05, .3, 0, TAU); g.fill();
-    g.fillStyle = '#6fcf5a'; g.beginPath(); g.arc(R * .25, R * .12, R * .06, 0, TAU); g.fill(); // lily pad
-  }
-  if (kind === 'ruins') {
-    g.fillStyle = 'rgba(200,190,215,.5)';
-    for (let i = -2; i <= 2; i++) g.fillRect(i * R * .14 - 5, R * .25 - 5, 10, 10); // stone path
-    for (const [x, y] of [[-R * .35, -R * .2], [R * .3, -R * .3], [R * .05, -R * .45]]) {
-      g.fillStyle = '#8c84a3'; g.beginPath(); g.arc(x + 2, y + 3, R * .11, 0, TAU); g.fill();
-      g.fillStyle = '#d6cfe6'; g.beginPath(); g.arc(x, y, R * .11, 0, TAU); g.fill();
-      g.strokeStyle = '#a49cbc'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, R * .06, 0, TAU); g.stroke();
+  for (let i = 0; i < 9; i++) { const [x, y] = spot(.75); circ(x, y, 2, pick(pal.dots)); }
+
+  switch (kind) {
+    case 'pond':
+      g.fillStyle = '#3aa0d8'; g.beginPath(); g.ellipse(R * .1, R * .05, R * .32, R * .22, .3, 0, TAU); g.fill();
+      g.strokeStyle = '#2a7a5a'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(R * .02, -R * .03, R * .12, R * .05, .3, 0, TAU); g.fill();
+      circ(R * .25, R * .12, R * .06, '#6fcf5a'); break;
+    case 'ruins':
+      g.fillStyle = 'rgba(200,190,215,.5)';
+      for (let i = -2; i <= 2; i++) g.fillRect(i * R * .14 - 5, R * .25 - 5, 10, 10);
+      for (const [x, y] of [[-R * .35, -R * .2], [R * .3, -R * .3], [R * .05, -R * .45]]) {
+        circ(x + 2, y + 3, R * .11, '#8c84a3'); circ(x, y, R * .11, '#f1ecf7');
+        g.strokeStyle = '#c4bcd8'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, R * .06, 0, TAU); g.stroke();
+      }
+      break;
+    case 'crystal':
+      g.save(); g.shadowColor = '#b8f3ff'; g.shadowBlur = 10;
+      for (const [x, y, s, col] of [[-R * .2, -R * .1, 1, '#9ff3ff'], [R * .15, -R * .25, .8, '#e0c4ff'], [R * .1, R * .2, .7, '#9ff3ff']]) {
+        const h = R * .26 * s;
+        g.fillStyle = col; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .45, y); g.lineTo(x, y + h * .5); g.lineTo(x - h * .45, y); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .45, y); g.lineTo(x, y); g.closePath(); g.fill();
+      }
+      g.restore(); break;
+    case 'lava': { // glowing lava pool with cracks
+      g.save(); g.shadowColor = '#ff7a2f'; g.shadowBlur = 14;
+      g.strokeStyle = '#ff8a3c'; g.lineWidth = 2.2;
+      for (let i = 0; i < 5; i++) { const a = rand(0, TAU); g.beginPath(); g.moveTo(Math.cos(a) * R * .2, Math.sin(a) * R * .2);
+        g.lineTo(Math.cos(a + .2) * R * .45, Math.sin(a + .2) * R * .45); g.lineTo(Math.cos(a - .1) * R * .7, Math.sin(a - .1) * R * .7); g.stroke(); }
+      const lg = g.createRadialGradient(0, 0, 2, 0, 0, R * .3); lg.addColorStop(0, '#fff2a8'); lg.addColorStop(.5, '#ffb347'); lg.addColorStop(1, '#e8441a');
+      g.fillStyle = lg; g.beginPath(); g.ellipse(0, 0, R * .3, R * .22, .4, 0, TAU); g.fill();
+      g.restore(); break;
+    }
+    case 'obsidian':
+      for (const [x, y, s] of [[-R * .25, -R * .15, 1], [R * .2, -R * .3, .8], [R * .15, R * .2, .9], [-R * .3, R * .3, .6]]) {
+        const h = R * .24 * s;
+        g.fillStyle = '#1a1020'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .5, y); g.lineTo(x, y + h * .6); g.lineTo(x - h * .5, y); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(190,140,255,.35)'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .5, y); g.lineTo(x, y); g.closePath(); g.fill();
+        circ(x, y + h * .7, 2.2, '#ff8a3c');
+      }
+      break;
+    case 'beach': {
+      g.fillStyle = 'rgba(110,190,90,.8)'; g.beginPath(); g.ellipse(-R * .1, -R * .15, R * .32, R * .22, 0, 0, TAU); g.fill();
+      g.fillStyle = '#ff8a4c'; star(g, R * .35, R * .3, R * .09, 5, .45, .3); g.fill(); // starfish
+      for (let i = 0; i < 4; i++) { const [x, y] = spot(.7); g.fillStyle = '#fff3e6'; g.beginPath(); g.ellipse(x, y, 3, 2, i, 0, TAU); g.fill(); }
+      break;
+    }
+    case 'coral':
+      g.fillStyle = 'rgba(60,180,220,.8)'; g.beginPath(); g.ellipse(R * .15, R * .1, R * .28, R * .18, -.3, 0, TAU); g.fill(); // tide pool
+      for (const [x, y, col] of [[-R * .35, -R * .1, '#ff7aa8'], [-R * .1, -R * .4, '#ffa64c'], [R * .3, -R * .3, '#ff7aa8']]) {
+        g.strokeStyle = col; g.lineWidth = 3;
+        for (let b = 0; b < 4; b++) { const a = -Math.PI / 2 + (b - 1.5) * .5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * R * .16, y + Math.sin(a) * R * .16); g.stroke();
+          circ(x + Math.cos(a) * R * .16, y + Math.sin(a) * R * .16, 2.6, col); }
+      }
+      break;
+    case 'windmill': {
+      circ(2, 3, R * .2, 'rgba(40,45,70,.35)'); circ(0, 0, R * .18, '#e8e2d4');
+      g.strokeStyle = '#9b7a52'; g.lineWidth = 2; g.stroke();
+      g.save(); g.rotate(rand(0, 1)); g.fillStyle = '#b48a5a';
+      for (let i = 0; i < 4; i++) { g.rotate(TAU / 4); g.fillRect(R * .05, -R * .05, R * .42, R * .1); g.fillStyle = '#f5efe2'; g.fillRect(R * .2, -R * .05, R * .27, R * .1); g.fillStyle = '#b48a5a'; }
+      g.restore(); circ(0, 0, R * .05, '#6b4a30'); break;
+    }
+    case 'rocks':
+      for (let i = 0; i < 4; i++) { const [x, y] = spot(.55), r = R * rand(.1, .17); circ(x + 2, y + 3, r, 'rgba(40,45,70,.35)'); circ(x, y, r, '#9aa4bd'); circ(x - r * .3, y - r * .3, r * .4, '#c6cde0'); }
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) { const [x, y] = spot(.75); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y - 5); g.moveTo(x, y); g.lineTo(x - 3, y - 5); g.stroke(); }
+      break;
+    case 'observatory':
+      g.fillStyle = 'rgba(200,190,255,.35)'; g.beginPath(); g.arc(0, 0, R * .42, 0, TAU); g.fill();
+      circ(2, 3, R * .2, 'rgba(10,5,30,.4)'); circ(0, 0, R * .2, '#e8e0ff');
+      g.fillStyle = '#5a46a0'; g.fillRect(-R * .03, -R * .2, R * .06, R * .4);
+      g.strokeStyle = '#ffe08a'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(R * .3, -R * .22); g.stroke(); break;
+    case 'mushroom':
+      for (const [x, y, r] of [[-R * .2, -R * .1, R * .16], [R * .22, -R * .25, R * .12], [R * .1, R * .25, R * .14], [-R * .35, R * .25, R * .08]]) {
+        circ(x + 2, y + 3, r, 'rgba(20,60,20,.35)'); circ(x, y, r, '#e8443a');
+        for (let d = 0; d < 4; d++) circ(x + Math.cos(d * 1.7) * r * .5, y + Math.sin(d * 1.7) * r * .5, r * .16, '#fff4e6');
+      }
+      break;
+    case 'garden': {
+      g.strokeStyle = '#3f8a3a'; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, R * .5, 0, TAU); g.stroke(); // hedge ring
+      g.strokeStyle = '#5fae55'; g.lineWidth = 3; g.beginPath(); g.arc(-1, -1, R * .5, 0, TAU); g.stroke();
+      circ(0, 0, R * .2, '#d9cfa8'); circ(0, 0, R * .15, '#6cc6f0'); circ(0, 0, R * .05, '#ffffff'); // fountain
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; circ(Math.cos(a) * R * .5, Math.sin(a) * R * .5, 2.4, pick(['#ff9ec7', '#ffd23f'])); }
+      break;
     }
   }
-  if (kind === 'crystal') {
-    g.save(); g.shadowColor = '#b8f3ff'; g.shadowBlur = 10;
-    for (const [x, y, s, col] of [[-R * .2, -R * .1, 1, '#9ff3ff'], [R * .15, -R * .25, .8, '#c9a7ff'], [R * .1, R * .2, .7, '#9ff3ff']]) {
-      const h = R * .26 * s;
-      g.fillStyle = col; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .45, y); g.lineTo(x, y + h * .5); g.lineTo(x - h * .45, y); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .45, y); g.lineTo(x, y); g.closePath(); g.fill();
-    }
-    g.restore();
-  }
-  // trees (fewer on the busier islands)
-  const trees = kind === 'forest' ? 4 : 1 + (Math.random() < .5 ? 1 : 0);
+
+  // trees, in this arena's style
+  const trees = kind === 'forest' ? 4 : kind === 'beach' ? 2 : (['garden', 'windmill', 'observatory', 'lava'].includes(kind) ? 1 : 1 + (Math.random() < .5 ? 1 : 0));
   for (let i = 0; i < trees; i++) {
-    const [x, y] = kind === 'forest' ? spot(.5) : [R * rand(-.55, -.3), R * rand(.2, .45)], r = R * rand(.15, .21);
-    g.fillStyle = 'rgba(20,60,20,.35)'; g.beginPath(); g.arc(x + 3, y + 4, r, 0, TAU); g.fill();
-    g.fillStyle = '#2e7d32'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-    g.fillStyle = '#4caf50'; g.beginPath(); g.arc(x - r * .25, y - r * .25, r * .62, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x - r * .4, y - r * .4, r * .25, 0, TAU); g.fill();
+    const [x, y] = kind === 'forest' ? spot(.5) : [R * rand(-.6, -.35) * (i % 2 ? -1 : 1), R * rand(.25, .5)], r = R * rand(.15, .21);
+    switch (pal.tree) {
+      case 'stump': circ(x + 2, y + 3, r * .55, 'rgba(0,0,0,.35)'); circ(x, y, r * .5, '#4a2e22'); g.strokeStyle = '#2a1a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r * .3, 0, TAU); g.stroke(); circ(x + r * .2, y - r * .1, 1.8, '#ff8a3c'); break;
+      case 'palm':
+        circ(x + 3, y + 4, r, 'rgba(20,60,40,.3)');
+        for (let f = 0; f < 6; f++) { const a = f / 6 * TAU + .3; g.fillStyle = f % 2 ? '#3f9a3a' : '#5cbf4a'; g.beginPath(); g.ellipse(x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, r * .62, r * .2, a, 0, TAU); g.fill(); }
+        circ(x, y, r * .18, '#8a5a30'); break;
+      case 'pine':
+        circ(x + 3, y + 4, r, 'rgba(20,30,50,.35)');
+        g.fillStyle = '#2f5a48'; star(g, x, y, r * 1.05, 8, .6, 0); g.fill(); g.fillStyle = '#467a62'; star(g, x - 1, y - 1, r * .65, 8, .6, .2); g.fill(); break;
+      case 'glowtree':
+        g.save(); g.shadowColor = '#7cf0ff'; g.shadowBlur = 12; circ(x, y, r, '#4a3aa8'); g.restore();
+        circ(x - r * .25, y - r * .25, r * .6, '#6a5ae0'); circ(x - r * .3, y - r * .3, r * .22, '#9ff3ff'); break;
+      case 'hedge':
+        circ(x + 3, y + 4, r * .9, 'rgba(60,40,20,.3)'); circ(x, y, r * .85, '#3f8a3a'); circ(x - r * .2, y - r * .2, r * .5, '#5fae55'); circ(x + r * .3, y, 2.2, '#ff9ec7'); break;
+      default:
+        circ(x + 3, y + 4, r, 'rgba(20,60,20,.35)'); circ(x, y, r, '#2e7d32'); circ(x - r * .25, y - r * .25, r * .62, '#4caf50'); circ(x - r * .4, y - r * .4, r * .25, 'rgba(255,255,255,.18)');
+    }
   }
   return { canvas: c, size: S };
 }
-function newIsland(R, x, y, vx) {
-  return { R, x, y, vx, vy: rand(-6, 6), t: rand(0, 6), art: buildIslandArt(R, pick(['forest', 'ruins', 'crystal', 'pond'])) };
+function newIsland(R, x, y, vx, themeKey) {
+  const pal = (THEMES[themeKey] || THEMES.moss).isl;
+  return { R, x, y, vx, vy: rand(-6, 6), t: rand(0, 6), art: buildIslandArt(R, pick(pal.kinds), themeKey) };
 }
 function makeIslands(round) {
   const set = ISLAND_SETS[round], dir = Math.random() < .5 ? 1 : -1, out = [];
@@ -1091,7 +1372,7 @@ function makeIslands(round) {
       const clearOfSpawns = Math.hypot(x - 170, y - (H / 2 + 20)) > R + 80 && Math.hypot(x - (W - 170), y - (H / 2 + 20)) > R + 80;
       if (clearOfSpawns && out.every(o => Math.hypot(o.x - x, o.y - y) > o.R + R + 40)) break;
     }
-    out.push(newIsland(R, x, y, dir * set.speed * rand(.9, 1.1)));
+    out.push(newIsland(R, x, y, dir * set.speed * rand(.9, 1.1), G.theme));
   });
   return out;
 }
@@ -1106,7 +1387,7 @@ function updateIslands(dt) {
       const nx = is.vx > 0 ? -is.R - 30 : W + is.R + 30;
       let ny = rand(MINY + is.R * .6, MAXY - is.R * .6);
       for (let tries = 0; tries < 20 && G.islands.some(o => o !== is && Math.abs(o.y - ny) < o.R + is.R + 10 && Math.abs(o.x - nx) < 300); tries++) ny = rand(MINY + is.R * .6, MAXY - is.R * .6);
-      Object.assign(is, newIsland(is.R, nx, ny, is.vx));
+      Object.assign(is, newIsland(is.R, nx, ny, is.vx, G.theme));
     }
   }
 }
@@ -1441,8 +1722,8 @@ function drawBattle(dt) {
   const g = ctx;
   g.save();
   if (G.shake > 0) g.translate(rand(-G.shake, G.shake), rand(-G.shake, G.shake));
-  g.drawImage(bg, 0, 0);
-  drawClouds(g, dt, false);
+  if (!paused) updateAmbient(G.theme, dt, !muted);
+  drawSceneBack(g, G.theme, dt);
   for (const is of G.islands) { // shadow on the clouds far below
     g.fillStyle = 'rgba(15,5,35,.22)'; g.beginPath(); g.ellipse(is.x + 18, is.y + 34, is.R * 1.05, is.R * .95, 0, 0, TAU); g.fill();
   }
@@ -1476,7 +1757,7 @@ function drawBattle(dt) {
     g.save(); g.translate(x, gy - h); g.rotate(u * 9); drawGiftIcon(g, tz.key, .9 + Math.sin(u * Math.PI) * .4, T); g.restore();
   }
   drawFx(g);
-  drawClouds(g, dt, true);
+  { const th = THEMES[G.theme]; drawClouds(g, dt, true, th.cloud, th.cloudBoost || 1); }
   // cheering spectators fly along the edge of the arena
   for (const f of G.fans) {
     drawDragon(g, CLANS[f.key], f.x, f.y, f.dir > 0 ? 0 : Math.PI, .6, f.t * 1.3, { fast: true });
@@ -1523,9 +1804,11 @@ function drawBattle(dt) {
 
 function drawMenu(dt) {
   const g = ctx;
-  g.drawImage(bg, 0, 0);
-  drawClouds(g, dt, false);
-  const keys = ['ember', 'tide', 'storm', 'glimmer', 'moss'];
+  // the story card before a trial previews that rival's arena; every other menu keeps the title sky
+  const preview = $('story').classList.contains('show') && save.opponents.length ? save.opponents[save.round] : null;
+  if (preview) updateAmbient(preview, dt, false);
+  drawSceneBack(g, preview, dt);
+  const keys = preview ? [] : ['ember', 'tide', 'storm', 'glimmer', 'moss'];
   keys.forEach((k, i) => {
     const a = T * .35 + i * TAU / 5, rx = 380, ry = 200;
     const x = W / 2 + Math.cos(a) * rx, y = H / 2 + 20 + Math.sin(a) * ry;
@@ -1533,7 +1816,7 @@ function drawMenu(dt) {
     drawDragon(g, CLANS[k], x, y, tang, .75, T + i, { shadow: true });
   });
   drawFx(g);
-  drawClouds(g, dt, true);
+  drawClouds(g, dt, true, preview ? THEMES[preview].cloud : undefined, preview && THEMES[preview].cloudBoost || 1);
 }
 
 let crownDragons = [];
@@ -1595,7 +1878,7 @@ function drawPortrait() {
 function showStory() {
   const r = save.round, k = save.opponents[r], c = CLANS[k];
   mode = 'menu';
-  $('stTrial').textContent = `Trial ${r + 1}: ${TRIALS[r]}`;
+  $('stTrial').textContent = `Trial ${r + 1}: ${TRIALS[r]} · ${THEMES[k].name}`;
   $('stProg').innerHTML = TRIALS.map((_, i) => `<div class="pip ${i < r ? 'done' : i === r ? 'now' : ''}"></div>`).join('');
   $('stName').textContent = c.rival;
   $('stName').style.color = k === 'storm' ? '#fff' : c.color;
