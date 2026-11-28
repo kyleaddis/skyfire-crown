@@ -19,12 +19,17 @@ Grab Sun Gems, Charge Crystals, and the gifts that cheering fans toss into the a
 
 ## Clans
 
-| Clan | Element | Special |
-|---|---|---|
-| Emberscale | Fire | Triple Flare |
-| Tidecrest | Water | Bubble Shield |
-| Stormfeather | Wind | Tailwind Zoom |
-| Glimmerhorn | Starlight | Seeking Stars |
-| Mossback | Nature | Tangle Vines |
+| Clan | Element | Special | Home arena |
+|---|---|---|---|
+| Emberscale | Fire | Triple Flare | Ember Peaks |
+| Tidecrest | Water | Bubble Shield | Coral Coast |
+| Stormfeather | Wind | Tailwind Zoom | Thunder Cliffs |
+| Glimmerhorn | Starlight | Seeking Stars | Starfall Sky |
+| Mossback | Nature | Tangle Vines | Greenwood Canopy |
+| Sunburst | Sunlight | Radiant Ring | Golden Sunrise |
+| Shadowmere | Shadow | Shadow Blink | Lantern Hollow |
+| Blossomtail | Flower | Petal Cyclone | Blossom Valley |
+
+You face four rivals, then Queen Solenne: a crowned Super version of a random clan you haven't met yet.
 
 The whole game is one file, `index.html`, with no build step. Music and sound are generated in the browser.

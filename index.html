@@ -59,15 +59,15 @@ button:disabled{filter:grayscale(1);opacity:.5;cursor:default;transform:none}
 .key{display:inline-block;background:#fff3d1;color:#3b1d00;border-radius:8px;padding:2px 9px;font-weight:700;box-shadow:0 3px 0 #b38b46;margin:0 2px;font-size:15px}
 
 /* select */
-#cards{display:flex;gap:10px;margin-top:6px}
-.card{width:172px;background:var(--panel);border:3px solid rgba(255,255,255,.12);border-radius:18px;padding:8px 8px 10px;cursor:pointer;transition:transform .12s,border-color .12s}
+#cards{display:grid;grid-template-columns:repeat(4,210px);gap:10px;margin-top:4px}
+.card{background:var(--panel);border:3px solid rgba(255,255,255,.12);border-radius:18px;padding:4px 8px 8px;cursor:pointer;transition:transform .12s,border-color .12s}
 @media (hover:hover){.card:hover{transform:translateY(-4px)}}
 .card.sel{border-color:var(--gold);box-shadow:0 0 24px rgba(255,209,102,.5)}
-.card canvas{width:150px;height:120px;display:block;margin:0 auto}
-.card h3{margin:2px 0 0;font-size:20px}
-.card .el{font-size:13px;color:var(--muted);margin-bottom:4px}
+.card canvas{width:150px;height:92px;display:block;margin:0 auto}
+.card h3{margin:0;font-size:19px}
+.card .el{font-size:12.5px;color:var(--muted);margin-bottom:2px}
 .card .sp{font-size:13px;color:var(--gold);font-weight:600}
-.card .bl{font-size:12.5px;color:#e9e3ff;margin-top:4px;line-height:1.3;min-height:50px}
+.card .bl{font-size:12.5px;color:#e9e3ff;line-height:1.25;min-height:32px}
 input,select{font-family:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#1d1347;color:var(--text);outline:none}
 label{font-size:18px}
 
@@ -147,13 +147,21 @@ button.icon.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;h
       <b style="color:#fff">On an iPad:</b> drag your left thumb anywhere on the left side to fly, and tap Breathe, Dash and Special on the right.</p>
       <p class="muted"><b style="color:#9be87a">Sky islands</b> drift through the arena. Breath can't go through them, so hide behind one to dodge!</p>
       <p class="muted" style="font-size:15px"><b style="color:#fff">Cheering fans</b> from every clan fly past and toss gifts into the battle. Grab them before your rival does!</p>
-      <div id="giftList" style="display:flex;gap:8px;justify-content:center;font-size:12.5px;line-height:1.25"></div>
-      <div class="row"><button id="btnHowBack">Got it!</button></div>
+      <div class="row"><button id="btnHowBack">Got it!</button><button id="btnPowers" class="alt">★ See all the gifts</button></div>
+    </div>
+  </div>
+
+  <div id="powers" class="screen dim">
+    <div class="panel" style="max-width:820px">
+      <h2>Fan Gifts</h2>
+      <p class="muted">Fans from each clan toss their gift into the arena. Whoever grabs it first gets the power!</p>
+      <div id="giftList" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:13px;line-height:1.25;margin-top:8px"></div>
+      <div class="row"><button id="btnPowersBack" class="big">Back</button></div>
     </div>
   </div>
 
   <div id="select" class="screen dim">
-    <h2>Choose Your Dragon</h2>
+    <h2 style="margin-bottom:4px">Choose Your Dragon</h2>
     <div id="cards"></div>
     <div class="row">
       <label>Name: <input id="nameIn" maxlength="14" autocomplete="off"></label>
@@ -282,15 +290,28 @@ const CLANS = {
             shot:{kind:'seed', speed:470, dmg:9, r:7, cd:0.36, color:'#b6f26b'},
             special:{name:'Tangle Vines', cd:6.5}, blurb:'Gentle but strong forest friends who never give up.',
             words:['Boing!','Thwip!','Bonk!'] },
-  gold:   { key:'gold', name:'Royal', element:'Sunlight', color:'#f2b632', dark:'#a8720e', wing:'#e09a1a', horn:'#fffbe6', eye:'#ff6b6b',
-            hero:'Solenne', rival:'Queen Solenne', speed:265, crest:'crown',
+  gold:   { key:'gold', name:'Sunburst', element:'Sunlight', color:'#f2b632', dark:'#a8720e', wing:'#e09a1a', horn:'#fffbe6', eye:'#ff6b6b',
+            hero:'Sunny', rival:'Aurelia', speed:265, crest:'sun',
             shot:{kind:'sun', speed:500, dmg:8, r:7, cd:0.3, color:'#ffe066'},
-            special:{name:'Radiant Ring', cd:6}, blurb:'', words:['Shine!','Gleam!','Dazzle!'] }
+            special:{name:'Radiant Ring', cd:6}, blurb:'Cheerful and bright. They shine like a sunrise.',
+            words:['Shine!','Gleam!','Dazzle!'] },
+  // black dragon: light purple outlines so it still shows up against dark skies
+  shadow: { key:'shadow', name:'Shadowmere', element:'Shadow', color:'#2b2838', dark:'#8a7fc0', wing:'#3d3552', horn:'#d9d2f0', eye:'#c49bff',
+            nameColor:'#b9a8ff', hero:'Raven', rival:'Umbra', speed:260, crest:'moon',
+            shot:{kind:'shade', speed:500, dmg:8, r:7, cd:0.32, color:'#b48cff'},
+            special:{name:'Shadow Blink', cd:5.5}, blurb:'Quiet and clever. They slip through the shadows.',
+            words:['Whisk!','Poof!','Shh!'] },
+  blossom:{ key:'blossom', name:'Blossomtail', element:'Flower', color:'#ff9ec7', dark:'#c2557f', wing:'#ff6fa8', horn:'#fff0f6', eye:'#7a3fbf',
+            hero:'Petal', rival:'Rosalind', speed:255, crest:'flower',
+            shot:{kind:'petal', speed:490, dmg:8, r:7, cd:0.32, color:'#ffc2dc'},
+            special:{name:'Petal Cyclone', cd:6}, blurb:'Sweet and bubbly. Spring follows wherever they fly.',
+            words:['Poof!','Fwip!','Tickle!'] }
 };
-const PICKABLE = ['ember','tide','storm','glimmer','moss'];
+const PICKABLE = ['ember','tide','storm','glimmer','moss','gold','shadow','blossom'];
 const SPECIAL_DESC = {
   ember:'Breathe three flares at once.', tide:'A shiny bubble blocks everything.', storm:'Zoom with a burst of super speed.',
-  glimmer:'Three stars that chase your rival.', moss:'Vines that slow your rival down.'
+  glimmer:'Three stars that chase your rival.', moss:'Vines that slow your rival down.', gold:'A ring of sunbeams in every direction.',
+  shadow:'Blink away in a puff of shadow.', blossom:'A swirl of petals that curls toward your rival.'
 };
 // Gifts that cheering spectator dragons toss into the arena. Either dragon can grab them.
 const GIFTS = {
@@ -303,7 +324,13 @@ const GIFTS = {
   glimmer:{ name:'Guardian Stars', color:'#fff27a', desc:'Three stars circle you and block shots', time:10,
             cheer:['The stars protect you!','Shine on!','For luck!'] },
   moss:   { name:'Sticky Sap',     color:'#b98a3c', desc:'Your breath makes your rival slow and sticky', time:7,
-            cheer:['Rooting for you!','Stick with it!','Grow strong!'] }
+            cheer:['Rooting for you!','Stick with it!','Grow strong!'] },
+  gold:   { name:'Twin Sunbeam',   color:'#ffd23f', desc:'Breathe two beams at once', time:7,
+            cheer:['You can do it!','Shine bright!','Here comes the sun!'] },
+  shadow: { name:'Shadow Cloak',   color:'#b48cff', desc:'Breath passes right through you for a bit', time:4.5,
+            cheer:['Shhh, take this!','Now you see me...','Sneaky!'] },
+  blossom:{ name:'Sleepy Pollen',  color:'#ffc2dc', desc:'Makes your rival drowsy so they breathe slower', time:7,
+            cheer:['Sweet dreams, rival!','Achoo!','Bloom bloom!'] }
 };
 const LINES = {
   ember:  { intro:"I'm Pyra of the Emberscales! My sparks are warm, my wings are quick, and that crown is going to look AMAZING on me.",
@@ -316,10 +343,22 @@ const LINES = {
             concede:"The stars were right about you. I bow, future queen.", taunt:"The stars say... try once more." },
   moss:   { intro:"Bramble of the Mossbacks. I'm slow to get going, but I never, ever quit.",
             concede:"You've got deep roots, friend. I bow to you.", taunt:"Even tall trees bend in the wind. Grow back stronger!" },
-  gold:   { intro:"Well done, young one. Four rivals have bowed to you. Now show me your heart in one last trial. Fly with everything you have!",
+  gold:   { intro:"Good morning! I'm Aurelia of the Sunburst clan. Let's make this the brightest trial Skyreach has ever seen!",
+            concede:"You outshone me! That's a first. I bow to you, friend.", taunt:"Every sunset comes with a sunrise. Try again!" },
+  shadow: { intro:"...Oh! You found me. I'm Umbra of the Shadowmere. Most dragons don't even notice I'm here.",
+            concede:"You saw right through my tricks. I bow to you.", taunt:"Now you see me... now you try again!" },
+  blossom:{ intro:"Hiii! I'm Rosalind of the Blossomtails! Let's have the prettiest, sparkliest trial EVER!",
+            concede:"Aww, you were amazing! Here, have a flower. I bow to you!", taunt:"Flowers close at night but open again in the morning. Try again!" },
+  // the Queen is a Super dragon from one of the clans; {clan} is filled in with her clan's name
+  queen:  { intro:"Well done, young one. Four rivals have bowed to you. I am Queen Solenne, Super {clan} and keeper of the crown. Show me your heart in one last trial!",
             concede:"...You fly with courage, kindness, and fire. Skyreach has found its new queen.",
             taunt:"A queen is not someone who never falls. She is someone who rises again. Try once more." }
 };
+const nameColor = c => c.nameColor || (c.key === 'storm' ? '#ffffff' : c.color);
+const isQueenRound = r => r === 4;
+const rivalName = r => isQueenRound(r) ? 'Queen Solenne' : CLANS[save.opponents[r]].rival;
+const rivalLine = (r, which) => isQueenRound(r) ? queenLine(save.opponents[r], which) : LINES[save.opponents[r]][which];
+const queenLine = (key, which) => LINES.queen[which].replace('{clan}', CLANS[key].name);
 const TRIALS = ['Trial of Courage','Trial of Speed','Trial of Wisdom','Trial of Heart',"The Queen's Trial"];
 const LEVELS = [
   { spirit:70,  fire:1.2,  turn:2.4, dodge:.15, spd:.80, err:.33, spec:.10 },
@@ -533,10 +572,17 @@ const THEMES = {
              glow: { x: 820, y: 80, r: 240, c: '255,240,180', a: .7 }, horizon: 'trees', hz: 'rgba(14,48,24,.88)',
              cloud: '235,255,225', amb: 'firefly',
              isl: { top: ['#9be87a', '#46a144'], edge: '#2f7a30', cliff: ['#7a5240', '#4a3328'], dots: ['#ff9ec7', '#ffe066', '#ffffff'], kinds: ['forest', 'mushroom', 'pond'], tree: 'round' } },
-  gold:    { name: 'Royal Sunrise', sky: ['#3a1d5a', '#a0447a', '#f29a5e', '#ffe3a0'], stars: 25, rays: true,
+  gold:    { name: 'Golden Sunrise', sky: ['#3a1d5a', '#a0447a', '#f29a5e', '#ffe3a0'], stars: 25, rays: true,
              glow: { x: 480, y: 560, r: 480, c: '255,220,140', a: .7 }, horizon: 'castle', hz: 'rgba(70,25,60,.82)',
-             cloud: '255,235,220', amb: 'petal',
-             isl: { top: ['#fff4d6', '#e3c27a'], edge: '#b08a2e', cliff: ['#c9a86a', '#8a6a30'], dots: ['#ff9ec7', '#ffd23f', '#ffffff'], kinds: ['garden', 'ruins'], tree: 'hedge' } }
+             cloud: '255,235,220', amb: 'sunmote',
+             isl: { top: ['#fff4d6', '#e3c27a'], edge: '#b08a2e', cliff: ['#c9a86a', '#8a6a30'], dots: ['#ff9ec7', '#ffd23f', '#ffffff'], kinds: ['garden', 'ruins'], tree: 'hedge' } },
+  shadow:  { name: 'Lantern Hollow', sky: ['#0b0f17', '#1b2433', '#2e3a4f', '#4a5670'], stars: 70, eclipse: { x: 760, y: 120 },
+             glow: null, horizon: 'arches', hz: 'rgba(10,12,20,.9)', cloud: '170,180,215', amb: 'lantern',
+             isl: { top: ['#56607a', '#2e3548'], edge: '#171c28', cliff: ['#2a2f3d', '#141720'], dots: ['#ffb347', '#9ff3ff'], kinds: ['lanterns', 'shrine'], tree: 'shadowtree' } },
+  blossom: { name: 'Blossom Valley', sky: ['#2a1840', '#7a3f7a', '#ff9ec2', '#ffe6ee'], stars: 15,
+             glow: { x: 210, y: 90, r: 230, c: '255,235,240', a: .75 }, horizon: 'hills', hz: 'rgba(120,60,100,.7)',
+             cloud: '255,235,245', amb: 'petal',
+             isl: { top: ['#b4ec92', '#62ba5c'], edge: '#3f8a3a', cliff: ['#8a5a48', '#5a3a2e'], dots: ['#ff9ec7', '#ffffff', '#ffd1e6'], kinds: ['blossom', 'meadow'], tree: 'blossomtree' } }
 };
 const skyCache = {};
 function themeSky(key) {
@@ -560,6 +606,13 @@ function themeSky(key) {
     const { x, y, r, c: col, a } = th.glow, mg = b.createRadialGradient(x, y, 5, x, y, r);
     mg.addColorStop(0, `rgba(${col},${a})`); mg.addColorStop(.3, `rgba(${col},${a * .45})`); mg.addColorStop(1, `rgba(${col},0)`);
     b.fillStyle = mg; b.beginPath(); b.arc(x, y, r, 0, TAU); b.fill();
+  }
+  if (th.eclipse) { // a friendly eclipse: dark moon with a bright golden ring
+    const { x, y } = th.eclipse, eg = b.createRadialGradient(x, y, 40, x, y, 150);
+    eg.addColorStop(0, 'rgba(255,220,150,.75)'); eg.addColorStop(.25, 'rgba(255,190,120,.25)'); eg.addColorStop(1, 'rgba(255,190,120,0)');
+    b.fillStyle = eg; b.beginPath(); b.arc(x, y, 150, 0, TAU); b.fill();
+    b.fillStyle = '#0d1018'; b.beginPath(); b.arc(x, y, 44, 0, TAU); b.fill();
+    b.strokeStyle = 'rgba(255,235,190,.9)'; b.lineWidth = 2.5; b.beginPath(); b.arc(x, y, 45, 0, TAU); b.stroke();
   }
   if (th.rays) {
     b.save(); b.translate(th.glow.x, th.glow.y); b.fillStyle = 'rgba(255,240,200,.07)';
@@ -621,6 +674,31 @@ function paintHorizon(b, th) {
       b.fillRect(0, H - 40, W, 40);
       break;
     }
+    case 'arches': { // old stone arches and spires in the mist
+      b.beginPath(); b.moveTo(0, H); for (let x = 0; x <= W; x += 50) b.lineTo(x, H - 35 - Math.abs(Math.sin(x * .013)) * 30); b.lineTo(W, H); b.fill();
+      for (const [x, w, h] of [[120, 90, 150], [400, 120, 190], [760, 100, 160]]) {
+        b.fillStyle = th.hz; b.fillRect(x - w / 2, H - h, 18, h); b.fillRect(x + w / 2 - 18, H - h, 18, h);
+        b.beginPath(); b.arc(x, H - h, w / 2, Math.PI, 0); b.lineTo(x + w / 2 - 18, H - h); b.arc(x, H - h, w / 2 - 18, 0, Math.PI, true); b.closePath(); b.fill();
+      }
+      for (const x of [260, 560, 640, 900]) { const h = rand(140, 230); b.beginPath(); b.moveTo(x - 12, H); b.lineTo(x, H - h); b.lineTo(x + 12, H); b.fill(); }
+      b.fillStyle = 'rgba(140,160,200,.12)'; b.fillRect(0, H - 70, W, 70); // mist
+      b.fillStyle = 'rgba(255,190,110,.8)'; for (const [x, y] of [[300, H - 50], [520, H - 70], [690, H - 45], [860, H - 60]]) { b.beginPath(); b.arc(x, y, 2.5, 0, TAU); b.fill(); } // far-off lights
+      break;
+    }
+    case 'hills': { // rolling hills dotted with blossom trees
+      for (let layer = 0; layer < 2; layer++) {
+        b.fillStyle = layer ? 'rgba(110,170,90,.85)' : 'rgba(150,110,150,.55)';
+        b.beginPath(); b.moveTo(0, H);
+        for (let x = 0; x <= W; x += 20) b.lineTo(x, H - (layer ? 45 : 95) - Math.sin(x * .007 + layer * 2) * (layer ? 20 : 30));
+        b.lineTo(W, H); b.fill();
+        for (let i = 0; i < (layer ? 9 : 7); i++) {
+          const x = rand(0, W), y = H - (layer ? 45 : 95) - Math.sin(x * .007 + layer * 2) * (layer ? 20 : 30);
+          b.fillStyle = layer ? '#7a4a3a' : 'rgba(110,70,90,.6)'; b.fillRect(x - 2, y - 14, 4, 14);
+          b.fillStyle = layer ? 'rgba(255,170,205,.95)' : 'rgba(255,190,215,.6)'; b.beginPath(); b.arc(x, y - 20, layer ? 14 : 10, 0, TAU); b.fill();
+        }
+      }
+      break;
+    }
     case 'castle': {
       b.beginPath(); b.moveTo(0, H); for (let x = 0; x <= W; x += 60) b.lineTo(x, H - 40 - Math.sin(x * .008) * 25); b.lineTo(W, H); b.fill();
       b.fillRect(300, H - 120, 360, 120); // castle wall
@@ -639,7 +717,7 @@ function paintHorizon(b, th) {
 /* drifting ambient effects for each arena (embers, bubbles, wind, twinkles, fireflies, petals) */
 let AMB = [], ambKey = null;
 const LIGHT = { t: 6, flash: 0, bolt: null };
-function updateAmbient(key, dt, sounds) {
+function updateAmbient(key, dt, sounds, royal) {
   const th = THEMES[key];
   if (key !== ambKey) { AMB = []; ambKey = key; LIGHT.t = rand(4, 7); LIGHT.flash = 0; }
   if (!th) return;
@@ -652,14 +730,14 @@ function updateAmbient(key, dt, sounds) {
     if (AMB.filter(a => a.k === 'firefly').length < 18) AMB.push({ k: 'firefly', x: rand(0, W), y: rand(80, H), vx: rand(-20, 20), vy: rand(-20, 20), life: 1e9, s: rand(2, 3.5), ph: rand(0, 6) });
     if (chance(1.4)) AMB.push({ k: 'leaf', x: rand(0, W), y: -10, vx: rand(10, 35), vy: rand(30, 55), life: 15, s: rand(4, 7), ph: rand(0, 6) });
   }
-  if (kind === 'petal') {
-    if (chance(5)) AMB.push({ k: 'petal', x: rand(-50, W), y: -10, vx: rand(20, 50), vy: rand(35, 60), life: 15, s: rand(3, 5.5), ph: rand(0, 6) });
-    if (chance(4)) AMB.push({ k: 'sparkle', x: rand(0, W), y: rand(0, H * .8), vx: 0, vy: 0, life: 1, s: rand(2, 4), ph: 0, gold: true });
-  }
+  if (kind === 'petal' && chance(7)) AMB.push({ k: 'petal', x: rand(-50, W), y: -10, vx: rand(20, 50), vy: rand(35, 60), life: 15, s: rand(3, 5.5), ph: rand(0, 6) });
+  if (kind === 'sunmote' && chance(8)) AMB.push({ k: 'mote', x: rand(0, W), y: H + 10, vx: rand(-8, 8), vy: rand(-25, -50), life: 14, s: rand(1.5, 3), ph: rand(0, 6) });
+  if (kind === 'lantern' && chance(.9)) AMB.push({ k: 'lantern', x: rand(40, W - 40), y: H + 20, vx: rand(-6, 6), vy: rand(-18, -30), life: 40, s: rand(6, 10), ph: rand(0, 6) });
+  if (royal && chance(4)) AMB.push({ k: 'sparkle', x: rand(0, W), y: rand(0, H * .9), vx: 0, vy: 0, life: 1, s: rand(2, 4.5), ph: 0, gold: true });
   for (const a of AMB) {
     a.life -= dt; a.ph += dt;
     if (a.k === 'firefly') { a.vx += rand(-40, 40) * dt; a.vy += rand(-40, 40) * dt; a.vx = clamp(a.vx, -30, 30); a.vy = clamp(a.vy, -30, 30); }
-    a.x += (a.vx + (a.k === 'ember' || a.k === 'bubble' || a.k === 'leaf' || a.k === 'petal' ? Math.sin(a.ph * 2) * 15 : 0)) * dt; a.y += a.vy * dt;
+    a.x += (a.vx + (a.k === 'ember' || a.k === 'bubble' || a.k === 'leaf' || a.k === 'petal' || a.k === 'mote' || a.k === 'lantern' ? Math.sin(a.ph * 2) * 15 : 0)) * dt; a.y += a.vy * dt;
     if (a.k === 'firefly') { if (a.x < 0) a.x = W; if (a.x > W) a.x = 0; if (a.y < 60) a.vy = Math.abs(a.vy); if (a.y > H) a.vy = -Math.abs(a.vy); }
     if (a.y < -20 || a.y > H + 20 || a.x > W + 200) a.life = 0;
   }
@@ -696,6 +774,15 @@ function drawAmbient(g, key) {
         g.fillStyle = `rgba(232,255,122,${al * .25})`; g.beginPath(); g.arc(a.x, a.y, a.s * 4, 0, TAU); g.fill();
         g.fillStyle = `rgba(245,255,170,${al})`; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill(); break;
       }
+      case 'mote':
+        g.fillStyle = `rgba(255,225,130,${.5 + .4 * Math.sin(a.ph * 3)})`; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill(); break;
+      case 'lantern': { // warm paper lanterns floating up
+        const gl = g.createRadialGradient(a.x, a.y, 1, a.x, a.y, a.s * 3.2); gl.addColorStop(0, 'rgba(255,190,100,.45)'); gl.addColorStop(1, 'rgba(255,190,100,0)');
+        g.fillStyle = gl; g.beginPath(); g.arc(a.x, a.y, a.s * 3.2, 0, TAU); g.fill();
+        g.fillStyle = '#ffb44c'; g.beginPath(); g.ellipse(a.x, a.y, a.s * .75, a.s, 0, 0, TAU); g.fill();
+        g.fillStyle = '#ffe2a8'; g.beginPath(); g.ellipse(a.x, a.y, a.s * .35, a.s * .6, 0, 0, TAU); g.fill();
+        g.fillStyle = '#7a3a1a'; g.fillRect(a.x - a.s * .5, a.y - a.s - 1.5, a.s, 2); g.fillRect(a.x - a.s * .5, a.y + a.s - .5, a.s, 2); break;
+      }
       case 'leaf': case 'petal':
         g.save(); g.translate(a.x, a.y); g.rotate(a.ph * 2); g.fillStyle = a.k === 'leaf' ? 'rgba(140,200,80,.8)' : 'rgba(255,170,200,.85)';
         g.beginPath(); g.ellipse(0, 0, a.s, a.s * .5, 0, 0, TAU); g.fill(); g.restore(); break;
@@ -703,7 +790,7 @@ function drawAmbient(g, key) {
   }
 }
 // sky + lightning + ambient + low clouds for an arena (or the default title sky when key is null)
-function drawSceneBack(g, key, dt) {
+function drawSceneBack(g, key, dt, royal) {
   const th = THEMES[key];
   g.drawImage(th ? themeSky(key) : bg, 0, 0);
   if (th && th.lightning && LIGHT.flash > 0 && LIGHT.bolt) {
@@ -713,6 +800,11 @@ function drawSceneBack(g, key, dt) {
   }
   drawClouds(g, dt, false, th ? th.cloud : undefined, th && th.cloudBoost || 1);
   if (th) drawAmbient(g, key);
+  if (royal) { // the Queen's arena gets a soft golden glow around the edges
+    const rg = g.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .7);
+    rg.addColorStop(0, 'rgba(255,210,90,0)'); rg.addColorStop(1, `rgba(255,210,90,${.22 + Math.sin(T * 1.5) * .05})`);
+    g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  }
 }
 
 /* ---------------- Dragon drawing (top-down, facing +x) ---------------- */
@@ -801,7 +893,19 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(31.6, 5.2 * sd, .7, 0, TAU); g.fill();
   }
   g.fillStyle = c.dark; for (const sd of [-1, 1]) { g.beginPath(); g.arc(40.5, 2.2 * sd, .9, 0, TAU); g.fill(); }
-  if (c.crest === 'crown' || o.crown) drawCrownTop(g, 25, 0, 7);
+  if (c.crest === 'sun') { // little sun mark between the horns
+    g.fillStyle = '#fff3b0'; g.strokeStyle = '#ffcf3a'; g.lineWidth = 1.5;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.beginPath(); g.moveTo(22 + Math.cos(a) * 3, Math.sin(a) * 3); g.lineTo(22 + Math.cos(a) * 6.5, Math.sin(a) * 6.5); g.stroke(); }
+    g.beginPath(); g.arc(22, 0, 3.2, 0, TAU); g.fill();
+  } else if (c.crest === 'moon') { // glowing crescent
+    g.save(); g.shadowColor = '#c49bff'; g.shadowBlur = 8; g.fillStyle = '#e6dcff';
+    g.beginPath(); g.arc(21, 0, 4.5, 0, TAU); g.fill(); g.restore();
+    g.fillStyle = c.color; g.beginPath(); g.arc(19.3, -1.2, 4, 0, TAU); g.fill();
+  } else if (c.crest === 'flower') {
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + t * .5; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(21 + Math.cos(a) * 3.6, Math.sin(a) * 3.6, 3, 2, a, 0, TAU); g.fill(); }
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(21, 0, 2.2, 0, TAU); g.fill();
+  }
+  if (o.crown) drawCrownTop(g, 25, 0, 7);
 
   // status effects
   if (o.slow) {
@@ -1011,7 +1115,7 @@ checkOrientation();
 /* ---------------- Game state ---------------- */
 let mode = 'menu', paused = false, G = null, T = 0;
 const save = { clan: null, name: '', round: 0, opponents: [], diff: 1 };
-const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown', 'install'];
+const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown', 'install', 'powers'];
 function show(id) { for (const s of screens) $(s).classList.toggle('show', s === id); }
 
 const MINX = 34, MAXX = W - 34, MINY = 84, MAXY = H - 30;
@@ -1019,19 +1123,21 @@ const MINX = 34, MAXX = W - 34, MINY = 84, MAXY = H - 30;
 function makeDragon(key, x, y, isPlayer, name) {
   return { key, clan: CLANS[key], name, x, y, vx: 0, vy: 0, ang: isPlayer ? 0 : Math.PI, r: 22,
     spirit: 100, maxSpirit: 100, shotCd: 0, specCd: 2.5, dashCd: 0, dashT: 0, inv: 0, shield: 0, slow: 0, boost: 0,
-    hitFlash: 0, surge: 0, blaze: 0, healT: 0, swift: 0, orbit: 0, orbitT: 0, sapT: 0,
+    hitFlash: 0, surge: 0, blaze: 0, healT: 0, swift: 0, orbit: 0, orbitT: 0, sapT: 0, twin: 0, cloak: 0, drowsy: 0,
     t: Math.random() * 6, isPlayer, bow: false, ai: null };
 }
 
 function startRound() {
   const r = save.round, oppKey = save.opponents[r], L = LEVELS[r], dm = save.diff;
   const p = makeDragon(save.clan, 170, H / 2 + 20, true, save.name);
-  const e = makeDragon(oppKey, W - 170, H / 2 + 20, false, CLANS[oppKey].rival);
+  const e = makeDragon(oppKey, W - 170, H / 2 + 20, false, rivalName(r));
+  e.queen = isQueenRound(r); // the Queen is a Super version of her clan: bigger, crowned and glowing
   e.maxSpirit = e.spirit = Math.round(L.spirit * dm);
   e.ai = { t: 0, strafe: Math.random() < .5 ? 1 : -1, want: 260, err: 0, fireT: 1, dodgeCd: 0,
     fire: L.fire / dm, turn: L.turn * (0.85 + 0.15 * dm), dodge: clamp(L.dodge * dm, 0, .7), spd: L.spd * (0.9 + 0.1 * dm), errMax: L.err / dm, spec: L.spec * dm };
   G = { p, e, shots: [], gems: [], gemT: 6, chargeT: rand(10, 13), tossT: rand(5, 7), fans: [], tosses: [], cd: 3.7, lastLabel: '', over: null, shake: 0, t: 0, hintT: r === 0 ? 7 : 0 };
   G.theme = oppKey; // the arena looks like the rival's home
+  G.queen = e.queen;
   G.islands = makeIslands(r);
   P = []; TX = [];
   mode = 'battle'; paused = false;
@@ -1042,14 +1148,16 @@ function startRound() {
 function speedOf(d) {
   return d.clan.speed * (d.slow > 0 ? .55 : 1) * (d.boost > 0 ? 1.6 : 1) * (d.swift > 0 ? 1.3 : 1) * (d.ai ? d.ai.spd : 1);
 }
-const shotCdOf = d => d.clan.shot.cd * (d.swift > 0 ? .6 : 1);
+const shotCdOf = d => d.clan.shot.cd * (d.swift > 0 ? .6 : 1) * (d.drowsy > 0 ? 1.8 : 1);
+// ordinary breath (two beams while holding a Twin Sunbeam)
+function breathe(d) { if (d.twin > 0) { fire(d, -.1); fire(d, .1); } else fire(d); }
 
 function fire(d, off = 0, o = {}) {
   const s = d.clan.shot, a = d.ang + off, sp = (o.speed || 1) * s.speed, blaze = d.blaze > 0;
   G.shots.push({ x: d.x + Math.cos(d.ang) * 34, y: d.y + Math.sin(d.ang) * 34, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
     owner: d, kind: o.kind || s.kind, color: o.color || s.color, r: (o.r || s.r) * (blaze ? 1.4 : 1),
     dmg: (o.dmg || s.dmg) * (d.isPlayer ? 1 : .85) * (blaze ? 1.5 : 1), blaze, sticky: d.sapT > 0,
-    life: o.life || 1.6, homing: o.homing || 0, slowing: !!o.slowing, assist: false, spin: rand(0, 6) });
+    life: o.life || 1.6, homing: o.homing || 0, curve: o.curve || 0, slowing: !!o.slowing, assist: false, spin: rand(0, 6) });
 }
 
 function dash(d, a) {
@@ -1076,6 +1184,17 @@ function useSpecial(d, dir) {
       break;
     case 'moss': for (const o of [-.5, -.25, 0, .25, .5]) fire(d, o, { slowing: true, kind: 'vine', color: '#5fd35a', speed: .8, life: 1.4, dmg: 6, r: 9 }); break;
     case 'gold': for (let i = 0; i < 12; i++) fire(d, i / 12 * TAU, { speed: .8, life: 1.8, r: 8 }); break;
+    case 'shadow': { // blink a short hop away; shots pass through for a moment
+      const a = dir == null ? d.ang + Math.PI / 2 : dir, from = [d.x, d.y];
+      burst(d.x, d.y, '#3d3552', 16, 120, 'dot', 5);
+      d.x = clamp(d.x + Math.cos(a) * 170, MINX, MAXX); d.y = clamp(d.y + Math.sin(a) * 170, MINY, MAXY);
+      pushFromIslands(d); d.cloak = Math.max(d.cloak, 1); d.vx *= .3; d.vy *= .3;
+      burst(d.x, d.y, '#b48cff', 16, 120, 'star', 3);
+      ring(from[0], from[1], '#8a7fc0', 50); break;
+    }
+    case 'blossom': // petals that curl in from both sides
+      for (const [o, c] of [[-.8, 1.5], [-.45, 1], [.45, -1], [.8, -1.5]]) fire(d, o, { curve: c, speed: .8, life: 1.6, dmg: d.isPlayer ? 8.5 : 7 });
+      break;
   }
   ring(d.x, d.y, d.clan.shot.color, 80); burst(d.x, d.y, d.clan.shot.color, 16, 200, 'star', 3);
   floatText(d.x, d.y - 46, d.clan.special.name + '!', d.clan.shot.color, 20);
@@ -1092,7 +1211,7 @@ function controlPlayer(d, dt) {
   // (it aims at where the rival is now, so getting closer makes hits easier)
   const r = G.e;
   d.ang = turnToward(d.ang, Math.atan2(r.y - d.y, r.x - d.x), dt * 6);
-  if ((K.Space || TOUCH.fire) && d.shotCd <= 0) { fire(d); d.shotCd = shotCdOf(d); SFX.shoot(); }
+  if ((K.Space || TOUCH.fire) && d.shotCd <= 0) { breathe(d); d.shotCd = shotCdOf(d); SFX.shoot(); }
   if (K.ShiftLeft || K.ShiftRight || TOUCH.dash) dash(d, l > .2 ? Math.atan2(iy, ix) : d.ang);
   if (K.KeyE || TOUCH.special) useSpecial(d, l > .2 ? Math.atan2(iy, ix) : d.ang);
 }
@@ -1138,7 +1257,7 @@ function updateAI(e, p, dt) {
   e.ang = turnToward(e.ang, aim, ai.turn * dt);
   const facing = Math.abs(angDiff(e.ang, aim - ai.err));
   if (facing < .3 && e.shotCd <= 0 && ai.fireT <= 0 && dist < 650 && !blocked) {
-    fire(e); e.shotCd = shotCdOf(e); ai.fireT = ai.fire * rand(.6, 1.4) * (e.swift > 0 ? .6 : 1);
+    breathe(e); e.shotCd = shotCdOf(e); ai.fireT = ai.fire * rand(.6, 1.4) * (e.swift > 0 ? .6 : 1) * (e.drowsy > 0 ? 1.8 : 1);
   }
   // dodge
   if (ai.dodgeCd <= 0) {
@@ -1153,6 +1272,7 @@ function updateAI(e, p, dt) {
           const pa = Math.atan2(s.vy, s.vx) + (Math.random() < .5 ? 1 : -1) * Math.PI / 2;
           if (e.key === 'tide' && e.specCd <= 0) useSpecial(e);
           else if (e.key === 'storm' && e.specCd <= 0 && Math.random() < .5) useSpecial(e, pa);
+          else if (e.key === 'shadow' && e.specCd <= 0 && Math.random() < .6) useSpecial(e, pa);
           else dash(e, pa);
         }
         break;
@@ -1162,13 +1282,15 @@ function updateAI(e, p, dt) {
   // specials
   if (e.specCd <= 0 && Math.random() < dt * ai.spec * 3) {
     if ((e.key === 'ember' && facing < .3 && dist < 420) || (e.key === 'glimmer' && facing < .6) ||
-        (e.key === 'moss' && facing < .4 && dist < 320) || e.key === 'gold') useSpecial(e);
+        (e.key === 'moss' && facing < .4 && dist < 320) || (e.key === 'blossom' && facing < .4 && dist < 400) || e.key === 'gold') useSpecial(e);
   }
 }
 
 function updateDragon(d, dt) {
+  if (d.queen && !d.bow && Math.random() < .25) P.push({ x: d.x + rand(-20, 20), y: d.y + rand(-20, 20), vx: rand(-15, 15), vy: rand(-30, -10), life: .7, max: .7, color: pick(['#ffd23f', '#fff3b0']), size: 2.5, type: 'star', rot: rand(0, 6), vr: 3, g: 0 });
   d.t += dt * (d.boost > 0 ? 1.6 : 1);
-  for (const k of ['shotCd', 'specCd', 'dashCd', 'dashT', 'inv', 'shield', 'slow', 'boost', 'hitFlash', 'surge', 'blaze', 'healT', 'swift', 'orbitT', 'sapT']) d[k] = Math.max(0, d[k] - dt);
+  for (const k of ['shotCd', 'specCd', 'dashCd', 'dashT', 'inv', 'shield', 'slow', 'boost', 'hitFlash', 'surge', 'blaze', 'healT', 'swift', 'orbitT', 'sapT', 'twin', 'cloak', 'drowsy']) d[k] = Math.max(0, d[k] - dt);
+  if (d.drowsy > 0 && Math.random() < .03) floatText(d.x + 18, d.y - 30, 'z', '#ffc2dc', 16);
   if (d.orbitT <= 0) d.orbit = 0;
   if (d.healT > 0 && !d.bow) {
     d.spirit = Math.min(d.maxSpirit, d.spirit + 6 * dt); // Healing Pearl: +30 Spirit over 5 seconds
@@ -1330,6 +1452,31 @@ function buildIslandArt(R, kind, themeKey) {
         for (let d = 0; d < 4; d++) circ(x + Math.cos(d * 1.7) * r * .5, y + Math.sin(d * 1.7) * r * .5, r * .16, '#fff4e6');
       }
       break;
+    case 'lanterns': {
+      g.strokeStyle = 'rgba(40,30,20,.7)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(-R * .5, -R * .2); g.quadraticCurveTo(0, R * .05, R * .5, -R * .25); g.stroke();
+      g.save(); g.shadowColor = '#ffb347'; g.shadowBlur = 12;
+      for (const u of [-.3, 0, .3]) { const x = u * R * 1.5, y = -R * .18 + (1 - Math.abs(u) * 3) * R * .1; g.fillStyle = '#ffb44c'; g.beginPath(); g.ellipse(x, y + 5, 5, 6, 0, 0, TAU); g.fill(); }
+      g.restore();
+      for (const [x, y] of [[-R * .3, R * .3], [R * .3, R * .3]]) { circ(x + 2, y + 2, R * .08, 'rgba(0,0,0,.3)'); circ(x, y, R * .08, '#8e96ad'); circ(x, y, R * .035, '#ffcf7a'); } // stone lanterns
+      break;
+    }
+    case 'shrine': {
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(-R * .22 + 3, -R * .22 + 4, R * .44, R * .44);
+      g.fillStyle = '#7a3a4a'; g.fillRect(-R * .22, -R * .22, R * .44, R * .44);
+      g.strokeStyle = '#c45a6a'; g.lineWidth = 2; g.beginPath(); g.moveTo(-R * .22, -R * .22); g.lineTo(R * .22, R * .22); g.moveTo(R * .22, -R * .22); g.lineTo(-R * .22, R * .22); g.stroke();
+      circ(0, 0, R * .06, '#ffcf7a');
+      g.fillStyle = 'rgba(200,205,220,.45)'; for (let i = 1; i <= 3; i++) g.fillRect(-5, R * .22 + i * 9, 10, 6); // stepping stones
+      break;
+    }
+    case 'blossom':
+      for (let i = 0; i < 26; i++) { const [x, y] = spot(.7); g.fillStyle = pick(['#ffc2dc', '#ff9ec7', '#ffffff']); g.beginPath(); g.ellipse(x, y, 2.6, 1.6, rand(0, 3), 0, TAU); g.fill(); }
+      break;
+    case 'meadow':
+      for (let ringI = 0; ringI < 2; ringI++) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, q = R * (.22 + ringI * .18); circ(Math.cos(a) * q, Math.sin(a) * q, 2.4, ringI ? '#ffd23f' : '#ff9ec7'); }
+      g.fillStyle = '#f2b632'; g.strokeStyle = '#a8720e'; g.lineWidth = 1.5; // little beehive
+      g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.lineTo(R * .05 + Math.cos(a) * 7, Math.sin(a) * 7); } g.closePath(); g.fill(); g.stroke();
+      break;
     case 'garden': {
       g.strokeStyle = '#3f8a3a'; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, R * .5, 0, TAU); g.stroke(); // hedge ring
       g.strokeStyle = '#5fae55'; g.lineWidth = 3; g.beginPath(); g.arc(-1, -1, R * .5, 0, TAU); g.stroke();
@@ -1355,6 +1502,11 @@ function buildIslandArt(R, kind, themeKey) {
       case 'glowtree':
         g.save(); g.shadowColor = '#7cf0ff'; g.shadowBlur = 12; circ(x, y, r, '#4a3aa8'); g.restore();
         circ(x - r * .25, y - r * .25, r * .6, '#6a5ae0'); circ(x - r * .3, y - r * .3, r * .22, '#9ff3ff'); break;
+      case 'shadowtree':
+        circ(x + 3, y + 4, r, 'rgba(0,0,0,.35)'); circ(x, y, r, '#23304a'); circ(x - r * .25, y - r * .25, r * .6, '#33476a');
+        for (let f = 0; f < 4; f++) circ(x + Math.cos(f * 1.6) * r * .55, y + Math.sin(f * 1.6) * r * .55, 2, '#9ff3ff'); break;
+      case 'blossomtree':
+        circ(x + 3, y + 4, r, 'rgba(90,40,60,.3)'); circ(x, y, r, '#ff9ec7'); circ(x - r * .25, y - r * .25, r * .62, '#ffc2dc'); circ(x - r * .4, y - r * .4, r * .22, '#ffffff'); break;
       case 'hedge':
         circ(x + 3, y + 4, r * .9, 'rgba(60,40,20,.3)'); circ(x, y, r * .85, '#3f8a3a'); circ(x - r * .2, y - r * .2, r * .5, '#5fae55'); circ(x + r * .3, y, 2.2, '#ff9ec7'); break;
       default:
@@ -1468,6 +1620,9 @@ function applyGift(d, key) {
     case 'storm': d.swift = gf.time; break;
     case 'glimmer': d.orbit = 3; d.orbitT = gf.time; break;
     case 'moss': d.sapT = gf.time; break;
+    case 'gold': d.twin = gf.time; break;
+    case 'shadow': d.cloak = gf.time; break;
+    case 'blossom': { const other = d === G.p ? G.e : G.p; other.drowsy = gf.time; floatText(other.x, other.y - 40, 'So sleepy...', gf.color, 17); break; }
   }
   burst(d.x, d.y, gf.color, 22, 200, 'star', 3); ring(d.x, d.y, gf.color, 80);
   floatText(d.x, d.y - 50, (d.isPlayer ? 'You got ' : d.name + ' got ') + gf.name + '!', gf.color, 18);
@@ -1504,6 +1659,7 @@ function update(dt) {
       const ta = Math.atan2(tgt.y - s.y, tgt.x - s.x), ca = Math.atan2(s.vy, s.vx), dd = angDiff(ca, ta);
       let rate = 0;
       if (s.homing) rate = s.homing; else if (s.assist && Math.abs(dd) < .55) rate = 1.6;
+      if (s.curve) { const ca2 = Math.atan2(s.vy, s.vx) + s.curve * dt, sp2 = Math.hypot(s.vx, s.vy); s.vx = Math.cos(ca2) * sp2; s.vy = Math.sin(ca2) * sp2; }
       if (rate) { const na = ca + clamp(dd, -rate * dt, rate * dt), sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; }
     }
     s.x += s.vx * dt; s.y += s.vy * dt;
@@ -1520,7 +1676,7 @@ function update(dt) {
       burst(s.x, s.y, '#fff27a', 12, 140, 'star', 3); floatText(tgt.x, tgt.y - 50, 'Star block!', '#fff27a', 18); SFX.block();
     } else if (!tgt.bow && Math.hypot(tgt.x - s.x, tgt.y - s.y) < tgt.r + s.r) {
       if (tgt.shield > 0) { s.dead = true; burst(s.x, s.y, '#bff4ff', 8, 120); floatText(tgt.x, tgt.y - 50, 'Blocked!', '#bff4ff', 18); SFX.block(); }
-      else if (tgt.inv <= 0) { s.dead = true; hit(tgt, s); if (G.over) break; }
+      else if (tgt.inv <= 0 && !(tgt.cloak > 0)) { s.dead = true; hit(tgt, s); if (G.over) break; }
     }
     if (s.life <= 0 || s.x < -40 || s.x > W + 40 || s.y < -40 || s.y > H + 40) s.dead = true;
   }
@@ -1592,6 +1748,16 @@ function drawShot(g, s) {
       g.rotate(s.spin); g.fillStyle = s.color; g.strokeStyle = '#2a6e2e'; g.lineWidth = 1.5;
       g.beginPath(); g.ellipse(0, 0, s.r * 1.3, s.r * .7, 0, 0, TAU); g.fill(); g.stroke();
       g.beginPath(); g.moveTo(-s.r * 1.2, 0); g.lineTo(s.r * 1.2, 0); g.stroke(); break;
+    case 'shade': {
+      const sg = g.createRadialGradient(0, 0, 1, 0, 0, s.r * 2.1);
+      sg.addColorStop(0, '#2a1f45'); sg.addColorStop(.5, '#5b3fa0'); sg.addColorStop(1, 'rgba(180,140,255,0)');
+      g.fillStyle = sg; g.beginPath(); g.arc(0, 0, s.r * 2.1, 0, TAU); g.fill();
+      g.strokeStyle = '#d9c4ff'; g.lineWidth = 1.5; g.rotate(s.spin); g.beginPath(); g.arc(0, 0, s.r * .9, 0, 4); g.stroke(); break;
+    }
+    case 'petal':
+      g.rotate(s.spin); g.fillStyle = s.color; g.strokeStyle = '#ff6fa8'; g.lineWidth = 1.2;
+      g.beginPath(); g.ellipse(0, 0, s.r * 1.3, s.r * .75, 0, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s.r * .3, -s.r * .15, s.r * .45, s.r * .2, 0, 0, TAU); g.fill(); break;
     case 'vine':
       g.rotate(s.spin); g.strokeStyle = s.color; g.lineWidth = 3;
       g.beginPath(); for (let a = 0; a < 9; a += .5) { const q = a * 1.3; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.stroke();
@@ -1635,6 +1801,27 @@ function drawGiftIcon(g, key, s, t) {
       g.beginPath(); g.moveTo(0, -20); g.bezierCurveTo(6, -8, 14, 0, 12, 7); g.arc(0, 6, 12, 0, Math.PI); g.bezierCurveTo(-14, 0, -6, -8, 0, -20); g.fill(); g.stroke();
       g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(-4, 3, 2.5, 5, .3, 0, TAU); g.fill();
       g.fillStyle = '#5fbf4a'; g.beginPath(); g.ellipse(7, -14, 6, 3, -.6, 0, TAU); g.fill(); break;
+    }
+    case 'gold': { // two crossing sunbeams on a sun coin
+      g.fillStyle = '#ffd23f'; g.strokeStyle = '#b07d12'; g.lineWidth = 2;
+      g.beginPath(); g.arc(0, 0, 13, 0, TAU); g.fill(); g.stroke();
+      g.strokeStyle = '#fff6c8'; g.lineWidth = 3;
+      for (const sgn of [-1, 1]) { g.beginPath(); g.moveTo(-8, 6 * sgn); g.lineTo(14, -2 * sgn); g.stroke(); }
+      g.strokeStyle = '#ffd23f'; g.lineWidth = 2;
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + t; g.beginPath(); g.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); g.lineTo(Math.cos(a) * 19, Math.sin(a) * 19); g.stroke(); }
+      break;
+    }
+    case 'shadow': { // a soft cloak with a crescent clasp
+      g.fillStyle = '#3d3552'; g.strokeStyle = '#b48cff'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-6, -14); g.quadraticCurveTo(-18, 6, -12, 16); g.quadraticCurveTo(0, 12, 12, 16); g.quadraticCurveTo(18, 6, 6, -14); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#e6dcff'; g.beginPath(); g.arc(0, -10, 5, 0, TAU); g.fill();
+      g.fillStyle = '#3d3552'; g.beginPath(); g.arc(-2, -11, 4.2, 0, TAU); g.fill(); break;
+    }
+    case 'blossom': { // flower puffing out sleepy pollen
+      g.fillStyle = 'rgba(255,240,150,.8)';
+      for (let i = 0; i < 5; i++) { const a = t * 1.5 + i * 1.3; g.beginPath(); g.arc(Math.cos(a) * 16, Math.sin(a) * 16 - 4, 2, 0, TAU); g.fill(); }
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.fillStyle = '#ff9ec7'; g.beginPath(); g.ellipse(Math.cos(a) * 7, Math.sin(a) * 7, 7, 4.5, a, 0, TAU); g.fill(); }
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, 0, 4.5, 0, TAU); g.fill(); break;
     }
   }
   g.restore();
@@ -1686,10 +1873,10 @@ function drawBar(g, x, y, d, right) {
   const tx = right ? x + 298 : x + 12;
   g.font = '700 17px Fredoka, "Trebuchet MS", sans-serif'; g.fillStyle = '#fff';
   g.fillText(d.name, tx, y + 21);
-  g.font = '400 12px Fredoka, "Trebuchet MS", sans-serif'; g.fillStyle = d.clan.color === '#dfe6f5' ? '#cfd8f0' : d.clan.color;
+  g.font = '400 12px Fredoka, "Trebuchet MS", sans-serif'; g.fillStyle = d.queen ? '#ffd23f' : nameColor(d.clan);
   const nameW = (g.font = '700 17px Fredoka, "Trebuchet MS", sans-serif', g.measureText(d.name).width);
   g.font = '400 12px Fredoka, "Trebuchet MS", sans-serif';
-  g.fillText(d.key === 'gold' ? 'Queen of Skyreach' : d.clan.name, right ? tx - nameW - 8 : tx + nameW + 8, y + 20);
+  g.fillText(d.queen ? `Super ${d.clan.name}` : d.clan.name, right ? tx - nameW - 8 : tx + nameW + 8, y + 20);
   // spirit bar
   const bw = 230, bx = right ? x + 298 - bw : x + 12, by = y + 30;
   g.fillStyle = 'rgba(255,255,255,.12)'; rr(g, bx, by, bw, 14, 7); g.fill();
@@ -1713,7 +1900,7 @@ function drawBar(g, x, y, d, right) {
   if (ready) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.globalAlpha = .5 + .5 * Math.sin(T * 8); g.beginPath(); g.arc(cx, cy, rad + 2, 0, TAU); g.stroke(); g.globalAlpha = 1; }
   g.fillStyle = '#2a1050'; g.font = '700 12px Fredoka, sans-serif'; g.fillText(d.isPlayer ? 'E' : '★', cx, cy + 4);
   // active gift badges under the panel
-  const active = [['ember', d.blaze], ['tide', d.healT], ['storm', d.swift], ['glimmer', d.orbit > 0 ? d.orbitT : 0], ['moss', d.sapT]].filter(b => b[1] > 0);
+  const active = [['ember', d.blaze], ['tide', d.healT], ['storm', d.swift], ['glimmer', d.orbit > 0 ? d.orbitT : 0], ['moss', d.sapT], ['gold', d.twin], ['shadow', d.cloak], ['blossom', d.drowsy]].filter(b => b[1] > 0);
   active.forEach(([key, left], i) => {
     const bx = right ? x + 296 - i * 40 : x + 14 + i * 40, by = y + 76, gf = GIFTS[key];
     g.fillStyle = 'rgba(18,10,45,.75)'; g.beginPath(); g.arc(bx, by, 16, 0, TAU); g.fill();
@@ -1726,8 +1913,8 @@ function drawBattle(dt) {
   const g = ctx;
   g.save();
   if (G.shake > 0) g.translate(rand(-G.shake, G.shake), rand(-G.shake, G.shake));
-  if (!paused) updateAmbient(G.theme, dt, !muted);
-  drawSceneBack(g, G.theme, dt);
+  if (!paused) updateAmbient(G.theme, dt, !muted, G.queen);
+  drawSceneBack(g, G.theme, dt, G.queen);
   for (const is of G.islands) { // shadow on the clouds far below
     g.fillStyle = 'rgba(15,5,35,.22)'; g.beginPath(); g.ellipse(is.x + 18, is.y + 34, is.R * 1.05, is.R * .95, 0, 0, TAU); g.fill();
   }
@@ -1735,9 +1922,14 @@ function drawBattle(dt) {
   for (const gm of G.gems) drawGem(g, gm);
   for (const d of [G.e, G.p]) {
     const bowing = d.bow, bt = G.over ? G.over.t : 0;
-    const blink = d.inv > 0 && !d.bow && d.dashT <= 0 && d.inv > .1 ? (Math.sin(T * 50) > 0 ? .55 : 1) : 1;
-    drawDragon(g, d.clan, d.x, d.y, d.ang + (bowing ? Math.sin(bt * 3) * .15 : 0), .85 * (bowing ? 1 - Math.min(.15, bt * .2) : 1),
-      bowing ? d.t * .3 : d.t, { shadow: true, flash: d.hitFlash, shield: d.shield, slow: d.slow > 0, fast: d.boost > 0, alpha: blink });
+    const blink = d.cloak > 0 && !d.bow ? .35 + Math.sin(T * 6) * .08 : d.inv > 0 && !d.bow && d.dashT <= 0 && d.inv > .1 ? (Math.sin(T * 50) > 0 ? .55 : 1) : 1;
+    if (d.queen && !bowing) { // royal aura
+      const ag = g.createRadialGradient(d.x, d.y, 10, d.x, d.y, 70);
+      ag.addColorStop(0, `rgba(255,215,100,${.35 + Math.sin(T * 3) * .1})`); ag.addColorStop(1, 'rgba(255,215,100,0)');
+      g.fillStyle = ag; g.beginPath(); g.arc(d.x, d.y, 70, 0, TAU); g.fill();
+    }
+    drawDragon(g, d.clan, d.x, d.y, d.ang + (bowing ? Math.sin(bt * 3) * .15 : 0), .85 * (d.queen ? 1.18 : 1) * (bowing ? 1 - Math.min(.15, bt * .2) : 1),
+      bowing ? d.t * .3 : d.t, { shadow: true, flash: d.hitFlash, shield: d.shield, slow: d.slow > 0, fast: d.boost > 0, alpha: blink, crown: d.queen });
     if (d.isPlayer && !d.bow) { // little marker so kids always find themselves
       g.fillStyle = 'rgba(255,209,102,.9)'; g.beginPath(); g.moveTo(d.x, d.y - 52); g.lineTo(d.x - 7, d.y - 62); g.lineTo(d.x + 7, d.y - 62); g.closePath(); g.fill();
     }
@@ -1810,9 +2002,10 @@ function drawMenu(dt) {
   const g = ctx;
   // the story card before a trial previews that rival's arena; every other menu keeps the title sky
   const preview = $('story').classList.contains('show') && save.opponents.length ? save.opponents[save.round] : null;
-  if (preview) updateAmbient(preview, dt, false);
-  drawSceneBack(g, preview, dt);
-  const keys = preview ? [] : ['ember', 'tide', 'storm', 'glimmer', 'moss'];
+  const royal = !!preview && isQueenRound(save.round);
+  if (preview) updateAmbient(preview, dt, false, royal);
+  drawSceneBack(g, preview, dt, royal);
+  const keys = preview ? [] : PICKABLE;
   keys.forEach((k, i) => {
     const a = T * .35 + i * TAU / 5, rx = 380, ry = 200;
     const x = W / 2 + Math.cos(a) * rx, y = H / 2 + 20 + Math.sin(a) * ry;
@@ -1848,9 +2041,9 @@ function buildCards() {
   for (const k of PICKABLE) {
     const c = CLANS[k], el = document.createElement('div');
     el.className = 'card'; el.dataset.key = k;
-    el.innerHTML = `<canvas width="300" height="240"></canvas><h3 style="color:${c.color === '#dfe6f5' ? '#fff' : c.color}">${c.name}</h3>
-      <div class="el">${c.element} dragon</div><div class="sp">★ ${c.special.name}</div>
-      <div class="bl">${SPECIAL_DESC[k]} ${c.blurb}</div>`;
+    el.innerHTML = `<canvas width="300" height="184"></canvas><h3 style="color:${nameColor(c)}">${c.name}</h3>
+      <div class="el">${c.element} dragon • <span class="sp">★ ${c.special.name}</span></div>
+      <div class="bl">${SPECIAL_DESC[k]}</div>`;
     el.addEventListener('click', () => {
       SFX.click();
       const prevHero = save.clan ? CLANS[save.clan].hero : '';
@@ -1865,10 +2058,10 @@ function buildCards() {
 function drawPreviews() {
   document.querySelectorAll('.card').forEach(el => {
     const c = el.querySelector('canvas'), g = c.getContext('2d'), k = el.dataset.key, sel = el.classList.contains('sel');
-    g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 120);
-    const gr = g.createRadialGradient(75, 60, 5, 75, 60, 70); gr.addColorStop(0, CLANS[k].color + '55'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 150, 120);
-    drawDragon(g, CLANS[k], 75, 64 + Math.sin(T * 2) * 3, -Math.PI / 2, .95, sel ? T * 1.5 : T, {});
+    g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 92);
+    const gr = g.createRadialGradient(75, 46, 5, 75, 46, 62); gr.addColorStop(0, nameColor(CLANS[k]) + '55'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 150, 92);
+    drawDragon(g, CLANS[k], 75, 50 + Math.sin(T * 2) * 2, -Math.PI / 2, .8, sel ? T * 1.5 : T, {});
   });
 }
 function drawPortrait() {
@@ -1876,7 +2069,9 @@ function drawPortrait() {
   g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 240, 180);
   const gr = g.createRadialGradient(120, 90, 5, 120, 90, 100); gr.addColorStop(0, CLANS[k].color + '77'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 240, 180);
-  drawDragon(g, CLANS[k], 120, 98 + Math.sin(T * 2) * 3, -Math.PI / 2, 1.5, T, {});
+  const q = isQueenRound(save.round);
+  if (q) { const ag = g.createRadialGradient(120, 98, 10, 120, 98, 90); ag.addColorStop(0, 'rgba(255,215,100,.55)'); ag.addColorStop(1, 'rgba(255,215,100,0)'); g.fillStyle = ag; g.fillRect(0, 0, 240, 180); }
+  drawDragon(g, CLANS[k], 120, 98 + Math.sin(T * 2) * 3, -Math.PI / 2, q ? 1.6 : 1.5, T, { crown: q });
 }
 
 function showStory() {
@@ -1884,10 +2079,10 @@ function showStory() {
   mode = 'menu';
   $('stTrial').textContent = `Trial ${r + 1}: ${TRIALS[r]} · ${THEMES[k].name}`;
   $('stProg').innerHTML = TRIALS.map((_, i) => `<div class="pip ${i < r ? 'done' : i === r ? 'now' : ''}"></div>`).join('');
-  $('stName').textContent = c.rival;
-  $('stName').style.color = k === 'storm' ? '#fff' : c.color;
-  $('stClan').textContent = k === 'gold' ? 'Queen of Skyreach' : `${c.name} • ${c.element} dragon • Special: ${c.special.name}`;
-  $('stQuote').textContent = `"${LINES[k].intro}"`;
+  $('stName').textContent = rivalName(r);
+  $('stName').style.color = isQueenRound(r) ? '#ffd23f' : nameColor(c);
+  $('stClan').textContent = isQueenRound(r) ? `Queen of Skyreach • Super ${c.name} • Special: ${c.special.name}` : `${c.name} • ${c.element} dragon • Special: ${c.special.name}`;
+  $('stQuote').textContent = `"${rivalLine(r, 'intro')}"`;
   show('story');
 }
 
@@ -1895,11 +2090,11 @@ function showResult() {
   const won = G.over.winner.isPlayer, k = save.opponents[save.round];
   if (won) {
     $('resTitle').textContent = save.round === 4 ? 'You passed the Queen\'s Trial!' : 'Trial Won!';
-    $('resText').textContent = `${CLANS[k].rival}: "${LINES[k].concede}"`;
+    $('resText').textContent = `${rivalName(save.round)}: "${rivalLine(save.round, 'concede')}"`;
     $('resNext').textContent = save.round === 4 ? 'Claim the Crown' : 'Next Trial';
   } else {
     $('resTitle').textContent = 'So close!';
-    $('resText').textContent = `${CLANS[k].rival}: "${LINES[k].taunt}"`;
+    $('resText').textContent = `${rivalName(save.round)}: "${rivalLine(save.round, 'taunt')}"`;
     $('resNext').textContent = 'Try Again';
   }
   $('resNext').onclick = () => {
@@ -1913,8 +2108,8 @@ function showResult() {
 
 function showCrown() {
   mode = 'crown'; P = []; TX = [];
-  const others = ['ember', 'tide', 'storm', 'glimmer', 'moss', 'gold'].filter(k => k !== save.clan);
-  const spots = [[130, 170], [240, 320], [720, 320], [830, 170], [480, 50]];
+  const others = PICKABLE.filter(k => k !== save.clan);
+  const spots = [[110, 110], [150, 260], [250, 380], [850, 110], [810, 260], [710, 380], [480, 45]];
   crownDragons = others.map((k, i) => ({ key: k, x: spots[i][0], y: spots[i][1], ang: Math.atan2(230 - spots[i][1], W / 2 - spots[i][0]) }));
   $('crownTitle').textContent = `All hail Queen ${save.name}!`;
   $('crownText').textContent = `${save.name} of the ${CLANS[save.clan].name} clan flew with courage and kindness, and is now the Dragon Queen of Skyreach.`;
@@ -1930,10 +2125,13 @@ function toTitle() { mode = 'menu'; paused = false; G = null; P = []; TX = []; s
 
 $('btnPlay').onclick = () => { SFX.click(); buildCards(); show('select'); if (save.clan) { const el = document.querySelector(`.card[data-key="${save.clan}"]`); el && el.click(); } };
 $('btnHow').onclick = () => { SFX.click(); show('how'); };
-$('giftList').innerHTML = PICKABLE.map(k => `<div style="flex:1;background:rgba(255,255,255,.06);border-radius:12px;padding:6px">
-  <canvas data-gift="${k}" width="64" height="64" style="width:32px;height:32px"></canvas>
+$('giftList').innerHTML = PICKABLE.map(k => `<div style="background:rgba(255,255,255,.06);border-radius:12px;padding:8px">
+  <canvas data-gift="${k}" width="80" height="80" style="width:40px;height:40px"></canvas>
+  <div class="muted" style="font-size:11px">from the ${CLANS[k].name}s</div>
   <div style="color:${GIFTS[k].color};font-weight:700">${GIFTS[k].name}</div><div class="muted">${GIFTS[k].desc}</div></div>`).join('');
-document.querySelectorAll('canvas[data-gift]').forEach(c => { const g = c.getContext('2d'); g.translate(32, 34); drawGiftIcon(g, c.dataset.gift, 1.5, 0); });
+document.querySelectorAll('canvas[data-gift]').forEach(c => { const g = c.getContext('2d'); g.translate(40, 42); drawGiftIcon(g, c.dataset.gift, 1.8, 0); });
+$('btnPowers').onclick = () => { SFX.click(); show('powers'); };
+$('btnPowersBack').onclick = () => { SFX.click(); show('how'); };
 $('btnHowBack').onclick = () => { SFX.click(); show('title'); };
 $('btnBegin').onclick = () => {
   if (!save.clan) return;
@@ -1942,7 +2140,7 @@ $('btnBegin').onclick = () => {
   save.diff = parseFloat($('diffIn').value) || 1;
   const rivals = PICKABLE.filter(k => k !== save.clan);
   for (let i = rivals.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rivals[i], rivals[j]] = [rivals[j], rivals[i]]; }
-  save.opponents = [...rivals, 'gold']; save.round = 0;
+  save.opponents = rivals.slice(0, 5); save.round = 0; // 4 rivals, then the Queen: a Super dragon from a clan you haven't faced
   showStory();
 };
 $('btnFly').onclick = () => { SFX.click(); startRound(); };
