@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Skyfire Crown">
 <meta name="theme-color" content="#120b2e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <title>Skyfire Crown</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
@@ -20,7 +23,8 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:"Fredoka","Trebuchet MS",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
   -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #stage{position:relative;width:960px;height:600px;flex:none;transform-origin:center center}
 canvas#game{position:absolute;inset:0;width:960px;height:600px;border-radius:18px;box-shadow:0 0 70px rgba(255,140,66,.25)}
 .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;border-radius:18px}
@@ -182,6 +186,20 @@ button.icon.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;h
     </div>
   </div>
 
+  <div id="install" class="screen dim">
+    <div class="panel" style="max-width:560px">
+      <h2>Play Full Screen on iPad</h2>
+      <p class="muted">Safari's full-screen mode closes when you swipe down, which happens a lot while flying.
+        Add the game to your Home Screen instead. It opens with no browser bars, like a real app!</p>
+      <ol style="text-align:left;font-size:19px;line-height:1.7;margin:10px 0 4px 10px">
+        <li>Tap the <b>Share</b> button <span class="key">⬆︎</span> at the top of Safari</li>
+        <li>Choose <b>Add to Home Screen</b></li>
+        <li>Tap <b>Add</b>, then open <b>Skyfire</b> from your Home Screen</li>
+      </ol>
+      <div class="row"><button id="btnInstallOk" class="big">Got it!</button></div>
+    </div>
+  </div>
+
   <div id="crown" class="screen">
     <div class="panel">
       <h2 id="crownTitle"></h2>
@@ -221,7 +239,11 @@ const stage = $('stage'), cv = $('game'), ctx = cv.getContext('2d');
 let SCALE = 1, DPR = Math.min(window.devicePixelRatio || 1, 2);
 
 function resize() {
-  SCALE = Math.min(innerWidth / W, innerHeight / H) * 0.98;
+  // fit inside the safe area (keeps clear of the iPad status bar and home indicator when running as a Home Screen app)
+  const cs = getComputedStyle($('wrap'));
+  const aw = innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const ah = innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  SCALE = Math.min(aw / W, ah / H) * 0.98;
   stage.style.transform = `scale(${SCALE})`;
   const k = DPR * Math.max(1, SCALE);
   cv.width = Math.round(W * k); cv.height = Math.round(H * k);
@@ -742,6 +764,17 @@ $('btnMusic').onclick = () => { musicOn = !musicOn; saveAudio(); refreshToggles(
 $('btnSound').onclick = () => toggleSound();
 (function setupFullscreen() {
   const root = document.documentElement, b = $('btnFull');
+  const standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  if (standalone) return; // already running from the Home Screen: no browser bars to hide
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    // iPadOS Safari exits element full screen on a downward swipe (i.e. while steering), so offer Home Screen instead
+    let back = 'title';
+    b.style.display = '';
+    b.onclick = () => { back = screens.find(s => $(s).classList.contains('show')) || 'title'; show('install'); };
+    $('btnInstallOk').onclick = () => { SFX.click(); show(back === 'install' ? 'title' : back); };
+    return;
+  }
   const req = root.requestFullscreen || root.webkitRequestFullscreen;
   if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return; // e.g. iPhone Safari
   b.style.display = '';
@@ -770,7 +803,7 @@ checkOrientation();
 /* ---------------- Game state ---------------- */
 let mode = 'menu', paused = false, G = null, T = 0;
 const save = { clan: null, name: '', round: 0, opponents: [], diff: 1 };
-const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown'];
+const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown', 'install'];
 function show(id) { for (const s of screens) $(s).classList.toggle('show', s === id); }
 
 const MINX = 34, MAXX = W - 34, MINY = 84, MAXY = H - 30;

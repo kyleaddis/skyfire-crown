@@ -4,6 +4,8 @@ A friendly dragon-duel game for ages 9–12. Queen Solenne of Skyreach is ready 
 
 **Play it:** https://kyleaddis.github.io/skyfire-crown/
 
+**On iPad:** open the link in Safari, tap Share → **Add to Home Screen**, then launch *Skyfire* from the Home Screen icon to play full screen.
+
 ## How to play
 
 - **Fly:** arrow keys / WASD, or drag your left thumb on an iPad
