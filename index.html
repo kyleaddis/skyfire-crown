@@ -1069,7 +1069,11 @@ function useSpecial(d, dir) {
       const a = dir == null ? d.ang : dir; d.boost = 2.2; d.inv = Math.max(d.inv, .45); d.dashT = .25;
       const sp = speedOf(d) * 2.4; d.vx = Math.cos(a) * sp; d.vy = Math.sin(a) * sp; break;
     }
-    case 'glimmer': for (const o of [-.6, 0, .6]) fire(d, o, { homing: 3.2, life: 2.6, speed: .75, r: 8 }); break;
+    case 'glimmer':
+      if (d.isPlayer) for (const o of [-.6, 0, .6]) fire(d, o, { homing: 3.2, life: 2.6, speed: .75, r: 8 });
+      // a rival's stars are gentler: two of them, they turn slowly and fade sooner, so kids can dodge them
+      else for (const o of [-.45, .45]) fire(d, o, { homing: 1.3, life: 1.7, speed: .68, r: 8, dmg: 6 });
+      break;
     case 'moss': for (const o of [-.5, -.25, 0, .25, .5]) fire(d, o, { slowing: true, kind: 'vine', color: '#5fd35a', speed: .8, life: 1.4, dmg: 6, r: 9 }); break;
     case 'gold': for (let i = 0; i < 12; i++) fire(d, i / 12 * TAU, { speed: .8, life: 1.8, r: 8 }); break;
   }
