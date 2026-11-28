@@ -53,7 +53,9 @@ button:disabled{filter:grayscale(1);opacity:.5;cursor:default;transform:none}
 .how{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;text-align:left;font-size:16px;margin:6px 0}
 #how .panel{padding:14px 26px;max-width:680px}
 #how h2{font-size:28px;margin-bottom:4px}
-#how p{font-size:14.5px;margin:5px 0}
+#how p{font-size:14px;margin:3px 0;line-height:1.32}
+#how{padding:6px}
+#how .row{margin-top:8px}
 .key{display:inline-block;background:#fff3d1;color:#3b1d00;border-radius:8px;padding:2px 9px;font-weight:700;box-shadow:0 3px 0 #b38b46;margin:0 2px;font-size:15px}
 
 /* select */
@@ -84,6 +86,7 @@ label{font-size:18px}
 /* audio / fullscreen toggles (menus and pause screen) */
 #toggles{position:absolute;top:14px;right:14px;display:flex;gap:8px;z-index:5}
 #toggles.hide{display:none}
+#toggles.low{top:auto;bottom:14px} /* during a battle (pause / result) keep clear of the rival's Spirit bar */
 button.icon{width:46px;height:46px;padding:0;font-size:21px;line-height:46px;border-radius:50%;
   background:rgba(30,18,70,.8);border:2px solid var(--line);box-shadow:0 3px 10px rgba(0,0,0,.35);color:#fff;position:relative}
 button.icon.off{opacity:.5}
@@ -142,6 +145,7 @@ button.icon.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;h
       Grab glowing <b style="color:var(--gold)">Sun Gems</b> to get Spirit back, and crackling blue <b style="color:#7ce8ff">Charge Crystals</b>
       to refill your special right away and make it recharge super fast for a few seconds!
       <b style="color:#fff">On an iPad:</b> drag your left thumb anywhere on the left side to fly, and tap Breathe, Dash and Special on the right.</p>
+      <p class="muted"><b style="color:#9be87a">Sky islands</b> drift through the arena. Breath can't go through them, so hide behind one to dodge!</p>
       <p class="muted" style="font-size:15px"><b style="color:#fff">Cheering fans</b> from every clan fly past and toss gifts into the battle. Grab them before your rival does!</p>
       <div id="giftList" style="display:flex;gap:8px;justify-content:center;font-size:12.5px;line-height:1.25"></div>
       <div class="row"><button id="btnHowBack">Got it!</button></div>
@@ -464,6 +468,7 @@ const SFX = {
   special: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .16, 'triangle', .06, 0, i * .06)),
   gem:   () => [880, 1175, 1568].forEach((f, i) => tone(f, .14, 'sine', .06, 0, i * .05)),
   toss:  () => tone(400, .3, 'sine', .05, 500),
+  thud:  () => tone(150, .12, 'sine', .06, -70),
   gift:  () => [659, 880, 1046, 1318, 1760].forEach((f, i) => tone(f, .12, 'triangle', .05, 0, i * .045)),
   charge: () => { tone(300, .35, 'sawtooth', .04, 900); [784, 988, 1318, 1568].forEach((f, i) => tone(f, .12, 'square', .03, 0, .15 + i * .05)); },
   count: () => tone(660, .12, 'square', .03),
@@ -823,6 +828,7 @@ function startRound() {
   e.ai = { t: 0, strafe: Math.random() < .5 ? 1 : -1, want: 260, err: 0, fireT: 1, dodgeCd: 0,
     fire: L.fire / dm, turn: L.turn * (0.85 + 0.15 * dm), dodge: clamp(L.dodge * dm, 0, .7), spd: L.spd * (0.9 + 0.1 * dm), errMax: L.err / dm, spec: L.spec * dm };
   G = { p, e, shots: [], gems: [], gemT: 6, chargeT: rand(10, 13), tossT: rand(5, 7), fans: [], tosses: [], cd: 3.7, lastLabel: '', over: null, shake: 0, t: 0, hintT: r === 0 ? 7 : 0 };
+  G.islands = makeIslands(r);
   P = []; TX = [];
   mode = 'battle'; paused = false;
   show(null); resetTouch();
@@ -904,6 +910,16 @@ function updateAI(e, p, dt) {
     tx = p.x + Math.cos(a) * ai.want; ty = p.y + Math.sin(a) * ai.want;
   }
   tx = clamp(tx, MINX + 50, MAXX - 50); ty = clamp(ty, MINY + 40, MAXY - 40);
+  for (const is of G.islands) { // never aim to park inside an island
+    const ddx = tx - is.x, ddy = ty - is.y, dd = Math.hypot(ddx, ddy) || 1, need = is.R + 45;
+    if (dd < need) { tx = is.x + ddx / dd * need; ty = is.y + ddy / dd * need; }
+  }
+  // an island in the way? hold your breath and fly around it
+  const blocked = lineBlocked(e.x, e.y, p.x, p.y);
+  if (blocked) {
+    ai.blockT = (ai.blockT || 0) + dt;
+    if (ai.blockT > .8) { ai.blockT = 0; ai.strafe *= -1; ai.want = rand(160, 260); ai.t = rand(1.2, 2); }
+  } else ai.blockT = 0;
   if (e.dashT <= 0) {
     const mx = tx - e.x, my = ty - e.y, md = Math.hypot(mx, my) || 1, sp = speedOf(e) * Math.min(1, md / 90);
     const k = Math.min(1, dt * 3.5); e.vx += (mx / md * sp - e.vx) * k; e.vy += (my / md * sp - e.vy) * k;
@@ -913,7 +929,7 @@ function updateAI(e, p, dt) {
   const aim = Math.atan2(p.y + p.vy * lead - e.y, p.x + p.vx * lead - e.x) + ai.err;
   e.ang = turnToward(e.ang, aim, ai.turn * dt);
   const facing = Math.abs(angDiff(e.ang, aim - ai.err));
-  if (facing < .3 && e.shotCd <= 0 && ai.fireT <= 0 && dist < 650) {
+  if (facing < .3 && e.shotCd <= 0 && ai.fireT <= 0 && dist < 650 && !blocked) {
     fire(e); e.shotCd = shotCdOf(e); ai.fireT = ai.fire * rand(.6, 1.4) * (e.swift > 0 ? .6 : 1);
   }
   // dodge
@@ -991,9 +1007,134 @@ function endRound(loser) {
 function spawnGem(type = 'sun') {
   for (let i = 0; i < 20; i++) {
     const x = rand(MINX + 80, MAXX - 80), y = rand(MINY + 60, MAXY - 60);
-    if (Math.hypot(x - G.p.x, y - G.p.y) > 150 && Math.hypot(x - G.e.x, y - G.e.y) > 150 &&
+    if (Math.hypot(x - G.p.x, y - G.p.y) > 150 && Math.hypot(x - G.e.x, y - G.e.y) > 150 && !insideIsland(x, y, 45) &&
         G.gems.every(g => Math.hypot(g.x - x, g.y - y) > 160)) { G.gems.push({ x, y, t: 0, type }); return; }
   }
+}
+
+/* ---- floating sky islands: drift through the arena, block breath, give dragons cover ---- */
+const ISLAND_SETS = [
+  { speed: 20, sizes: [1.15] },           // Trial of Courage: one big slow island
+  { speed: 24, sizes: [.8, .8] },
+  { speed: 26, sizes: [1, .62, .62] },
+  { speed: 34, sizes: [.9, .9] },         // faster drift
+  { speed: 30, sizes: [1.1, .7, .7] }     // The Queen's Trial
+];
+function buildIslandArt(R, kind) {
+  const pad = 26, S = Math.ceil(R * 2 + pad * 2), c = document.createElement('canvas'), k = 2;
+  c.width = c.height = S * k;
+  const g = c.getContext('2d'); g.scale(k, k); g.translate(S / 2, S / 2 - 4);
+  const n = 14, pts = [];
+  for (let i = 0; i < n; i++) { const a = i / n * TAU, q = R * rand(.84, 1.06); pts.push([Math.cos(a) * q, Math.sin(a) * q]); }
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const blob = (sc, dy) => {
+    g.beginPath(); const m = mid(pts[0], pts[1]); g.moveTo(m[0] * sc, m[1] * sc + dy);
+    for (let i = 1; i <= n; i++) { const p = pts[i % n], mm = mid(p, pts[(i + 1) % n]); g.quadraticCurveTo(p[0] * sc, p[1] * sc + dy, mm[0] * sc, mm[1] * sc + dy); }
+    g.closePath();
+  };
+  // rocky cliff underneath (seen just below the grass)
+  blob(1.0, 14); g.fillStyle = '#4a3328'; g.fill();
+  blob(1.0, 8); g.fillStyle = '#7a5240'; g.fill(); g.strokeStyle = '#3d2a20'; g.lineWidth = 2; g.stroke();
+  // grassy top
+  blob(1, 0);
+  const gg = g.createRadialGradient(-R * .3, -R * .3, R * .1, 0, 0, R * 1.05);
+  gg.addColorStop(0, '#9be87a'); gg.addColorStop(1, '#46a144');
+  g.fillStyle = gg; g.fill(); g.strokeStyle = '#2f7a30'; g.lineWidth = 3; g.stroke();
+  blob(.62, -3); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill();
+  const spot = (f = .55) => { const a = rand(0, TAU), q = rand(0, R * f); return [Math.cos(a) * q, Math.sin(a) * q]; };
+  // a few flowers on every island
+  for (let i = 0; i < 9; i++) { const [x, y] = spot(.75); g.fillStyle = pick(['#ff9ec7', '#ffe066', '#ffffff', '#c9a7ff']); g.beginPath(); g.arc(x, y, 2, 0, TAU); g.fill(); }
+  if (kind === 'pond') {
+    g.fillStyle = '#3aa0d8'; g.beginPath(); g.ellipse(R * .1, R * .05, R * .32, R * .22, .3, 0, TAU); g.fill();
+    g.strokeStyle = '#2a7a5a'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(R * .02, -R * .03, R * .12, R * .05, .3, 0, TAU); g.fill();
+    g.fillStyle = '#6fcf5a'; g.beginPath(); g.arc(R * .25, R * .12, R * .06, 0, TAU); g.fill(); // lily pad
+  }
+  if (kind === 'ruins') {
+    g.fillStyle = 'rgba(200,190,215,.5)';
+    for (let i = -2; i <= 2; i++) g.fillRect(i * R * .14 - 5, R * .25 - 5, 10, 10); // stone path
+    for (const [x, y] of [[-R * .35, -R * .2], [R * .3, -R * .3], [R * .05, -R * .45]]) {
+      g.fillStyle = '#8c84a3'; g.beginPath(); g.arc(x + 2, y + 3, R * .11, 0, TAU); g.fill();
+      g.fillStyle = '#d6cfe6'; g.beginPath(); g.arc(x, y, R * .11, 0, TAU); g.fill();
+      g.strokeStyle = '#a49cbc'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, R * .06, 0, TAU); g.stroke();
+    }
+  }
+  if (kind === 'crystal') {
+    g.save(); g.shadowColor = '#b8f3ff'; g.shadowBlur = 10;
+    for (const [x, y, s, col] of [[-R * .2, -R * .1, 1, '#9ff3ff'], [R * .15, -R * .25, .8, '#c9a7ff'], [R * .1, R * .2, .7, '#9ff3ff']]) {
+      const h = R * .26 * s;
+      g.fillStyle = col; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .45, y); g.lineTo(x, y + h * .5); g.lineTo(x - h * .45, y); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * .45, y); g.lineTo(x, y); g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+  // trees (fewer on the busier islands)
+  const trees = kind === 'forest' ? 4 : 1 + (Math.random() < .5 ? 1 : 0);
+  for (let i = 0; i < trees; i++) {
+    const [x, y] = kind === 'forest' ? spot(.5) : [R * rand(-.55, -.3), R * rand(.2, .45)], r = R * rand(.15, .21);
+    g.fillStyle = 'rgba(20,60,20,.35)'; g.beginPath(); g.arc(x + 3, y + 4, r, 0, TAU); g.fill();
+    g.fillStyle = '#2e7d32'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    g.fillStyle = '#4caf50'; g.beginPath(); g.arc(x - r * .25, y - r * .25, r * .62, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x - r * .4, y - r * .4, r * .25, 0, TAU); g.fill();
+  }
+  return { canvas: c, size: S };
+}
+function newIsland(R, x, y, vx) {
+  return { R, x, y, vx, vy: rand(-6, 6), t: rand(0, 6), art: buildIslandArt(R, pick(['forest', 'ruins', 'crystal', 'pond'])) };
+}
+function makeIslands(round) {
+  const set = ISLAND_SETS[round], dir = Math.random() < .5 ? 1 : -1, out = [];
+  set.sizes.forEach((s, i) => {
+    const R = 60 * s; let x = 0, y = 0;
+    for (let tries = 0; tries < 40; tries++) {
+      x = W * (i + 1) / (set.sizes.length + 1) + rand(-50, 50); y = rand(MINY + R * .7, MAXY - R * .7);
+      const clearOfSpawns = Math.hypot(x - 170, y - (H / 2 + 20)) > R + 80 && Math.hypot(x - (W - 170), y - (H / 2 + 20)) > R + 80;
+      if (clearOfSpawns && out.every(o => Math.hypot(o.x - x, o.y - y) > o.R + R + 40)) break;
+    }
+    out.push(newIsland(R, x, y, dir * set.speed * rand(.9, 1.1)));
+  });
+  return out;
+}
+const insideIsland = (x, y, extra = 0) => G.islands.some(is => Math.hypot(x - is.x, y - is.y) < is.R + extra);
+function updateIslands(dt) {
+  for (const is of G.islands) {
+    is.t += dt; is.x += is.vx * dt; is.y += is.vy * dt;
+    if (is.y < MINY + is.R * .5) is.vy = Math.abs(is.vy); if (is.y > MAXY - is.R * .5) is.vy = -Math.abs(is.vy);
+    for (const o of G.islands) if (o !== is && Math.hypot(o.x - is.x, o.y - is.y) < o.R + is.R + 16) is.vy = (is.y < o.y ? -1 : 1) * 8;
+    const gone = is.vx > 0 ? is.x > W + is.R + 40 : is.x < -is.R - 40;
+    if (gone) { // float back in from the other side, looking different
+      const nx = is.vx > 0 ? -is.R - 30 : W + is.R + 30;
+      let ny = rand(MINY + is.R * .6, MAXY - is.R * .6);
+      for (let tries = 0; tries < 20 && G.islands.some(o => o !== is && Math.abs(o.y - ny) < o.R + is.R + 10 && Math.abs(o.x - nx) < 300); tries++) ny = rand(MINY + is.R * .6, MAXY - is.R * .6);
+      Object.assign(is, newIsland(is.R, nx, ny, is.vx));
+    }
+  }
+}
+// dragons can't fly through islands: slide them around the edge (and out of the way of a drifting island)
+function pushFromIslands(d) {
+  for (const is of G.islands) {
+    const r = is.R * .95 + d.r * .7;
+    let dx = d.x - is.x, dy = d.y - is.y, dist = Math.hypot(dx, dy);
+    if (dist >= r) continue;
+    if (dist < .01) { dx = 0; dy = 1; dist = 1; }
+    const nx = dx / dist, ny = dy / dist;
+    d.x = is.x + nx * r; d.y = is.y + ny * r;
+    const vn = d.vx * nx + d.vy * ny; if (vn < 0) { d.vx -= vn * nx; d.vy -= vn * ny; }
+    if (d.x < MINX || d.x > MAXX) { // pinned against the arena edge: squeeze out above or below
+      d.x = clamp(d.x, MINX, MAXX);
+      const off = Math.sqrt(Math.max(0, r * r - (d.x - is.x) ** 2));
+      d.y = clamp(is.y + (dy >= 0 ? 1 : -1) * off, MINY, MAXY);
+    }
+  }
+}
+// does an island sit between two points? (rivals use this to find a clear shot)
+function lineBlocked(ax, ay, bx, by) {
+  for (const is of G.islands) {
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    const u = clamp(((is.x - ax) * dx + (is.y - ay) * dy) / L2, 0, 1);
+    if (Math.hypot(is.x - (ax + dx * u), is.y - (ay + dy * u)) < is.R * .85) return true;
+  }
+  return false;
 }
 
 /* ---- cheering spectators who toss clan gifts ---- */
@@ -1011,7 +1152,8 @@ function updateFans(dt, active) {
     f.t += dt; f.x += f.dir * 270 * dt;
     if (!f.tossed && (f.dir > 0 ? f.x >= f.tossAt : f.x <= f.tossAt) && !G.over) {
       f.tossed = true;
-      const x1 = rand(MINX + 140, MAXX - 140), y1 = rand(MINY + 90, MAXY - 90);
+      let x1 = 0, y1 = 0;
+      for (let tries = 0; tries < 20; tries++) { x1 = rand(MINX + 140, MAXX - 140); y1 = rand(MINY + 90, MAXY - 90); if (!insideIsland(x1, y1, 60)) break; }
       G.tosses.push({ key: f.key, x0: f.x, y0: f.y, x1, y1, t: 0, dur: 1.05 });
       floatText(f.x, f.y + (f.y < H / 2 ? 34 : -34), pick(GIFTS[f.key].cheer), GIFTS[f.key].color, 17);
       SFX.toss();
@@ -1054,12 +1196,17 @@ function update(dt) {
     G.cd -= dt;
     const label = G.cd > .7 ? String(Math.ceil(G.cd - .7)) : (G.cd > 0 ? 'Fly!' : '');
     if (label !== prevLabel && label) label === 'Fly!' ? SFX.go() : SFX.count();
+    if (label === 'Fly!' && prevLabel !== 'Fly!' && save.round === 0) {
+      const is = G.islands[0]; floatText(is.x, is.y - is.R - 30, 'Hide behind islands, they block breath!', '#b9f5a0', 18);
+    }
     G.lastLabel = label;
   }
   const active = G.cd <= .7 && !G.over;
   const { p, e } = G;
   if (active) { controlPlayer(p, dt); updateAI(e, p, dt); G.hintT = Math.max(0, G.hintT - dt); }
+  updateIslands(dt);
   updateDragon(p, dt); updateDragon(e, dt);
+  pushFromIslands(p); pushFromIslands(e);
   // keep dragons from overlapping
   const sx = e.x - p.x, sy = e.y - p.y, sd = Math.hypot(sx, sy);
   if (sd < 50 && sd > 0) { const push = (50 - sd) / 2; p.x -= sx / sd * push; p.y -= sy / sd * push; e.x += sx / sd * push; e.y += sy / sd * push; }
@@ -1075,6 +1222,12 @@ function update(dt) {
       if (rate) { const na = ca + clamp(dd, -rate * dt, rate * dt), sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; }
     }
     s.x += s.vx * dt; s.y += s.vy * dt;
+    if (insideIsland(s.x, s.y, -6)) { // breath splashes harmlessly against the island
+      s.dead = true;
+      burst(s.x, s.y, s.color, 8, 110, 'dot', 3); burst(s.x, s.y, '#9be87a', 4, 80, 'dot', 2);
+      if (Math.random() < .5) SFX.thud();
+      continue;
+    }
     if (Math.random() < .6) P.push({ x: s.x, y: s.y, vx: rand(-20, 20), vy: rand(-20, 20), life: .3, max: .3, color: s.color, size: s.r * .5, type: 'dot', rot: 0, vr: 0, g: 0 });
     if (!tgt.bow && tgt.orbit > 0 && Math.hypot(tgt.x - s.x, tgt.y - s.y) < tgt.r + s.r + 18) {
       // Guardian Stars: one circling star catches the shot
@@ -1290,6 +1443,10 @@ function drawBattle(dt) {
   if (G.shake > 0) g.translate(rand(-G.shake, G.shake), rand(-G.shake, G.shake));
   g.drawImage(bg, 0, 0);
   drawClouds(g, dt, false);
+  for (const is of G.islands) { // shadow on the clouds far below
+    g.fillStyle = 'rgba(15,5,35,.22)'; g.beginPath(); g.ellipse(is.x + 18, is.y + 34, is.R * 1.05, is.R * .95, 0, 0, TAU); g.fill();
+  }
+  for (const is of G.islands) { const S = is.art.size; g.drawImage(is.art.canvas, is.x - S / 2, is.y - S / 2 + Math.sin(is.t * 1.2) * 2, S, S); }
   for (const gm of G.gems) drawGem(g, gm);
   for (const d of [G.e, G.p]) {
     const bowing = d.bow, bt = G.over ? G.over.t : 0;
@@ -1523,6 +1680,7 @@ function frame(now) {
     // battle music while flying (it keeps going through the "bows!" moment), calm theme everywhere else
     Music.want(mode === 'battle' && G && !(G.over && G.over.shown) ? 'battle' : 'menu', paused);
     $('toggles').classList.toggle('hide', mode === 'battle' && !paused && !(G && G.over && G.over.shown));
+    $('toggles').classList.toggle('low', mode === 'battle');
   } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
