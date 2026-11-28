@@ -572,10 +572,10 @@ const THEMES = {
              glow: { x: 820, y: 80, r: 240, c: '255,240,180', a: .7 }, horizon: 'trees', hz: 'rgba(14,48,24,.88)',
              cloud: '235,255,225', amb: 'firefly',
              isl: { top: ['#9be87a', '#46a144'], edge: '#2f7a30', cliff: ['#7a5240', '#4a3328'], dots: ['#ff9ec7', '#ffe066', '#ffffff'], kinds: ['forest', 'mushroom', 'pond'], tree: 'round' } },
-  gold:    { name: 'Golden Sunrise', sky: ['#3a1d5a', '#a0447a', '#f29a5e', '#ffe3a0'], stars: 25, rays: true,
-             glow: { x: 480, y: 560, r: 480, c: '255,220,140', a: .7 }, horizon: 'castle', hz: 'rgba(70,25,60,.82)',
-             cloud: '255,235,220', amb: 'sunmote',
-             isl: { top: ['#fff4d6', '#e3c27a'], edge: '#b08a2e', cliff: ['#c9a86a', '#8a6a30'], dots: ['#ff9ec7', '#ffd23f', '#ffffff'], kinds: ['garden', 'ruins'], tree: 'hedge' } },
+  gold:    { name: 'Sunflower Fields', sky: ['#2a62c4', '#5fa8e8', '#ffd98a', '#ffb54a'], stars: 0, rays: true,
+             glow: { x: 480, y: 95, r: 300, c: '255,245,190', a: .95 }, horizon: 'sunflowers', hz: 'rgba(70,110,40,.9)',
+             cloud: '255,255,255', amb: 'sunny',
+             isl: { top: ['#f6dc7e', '#d8a93a'], edge: '#a87a1e', cliff: ['#a8743a', '#6e4a22'], dots: ['#ffffff', '#ff9ec7', '#ffd23f'], kinds: ['sunflowers', 'hay'], tree: 'round' } },
   shadow:  { name: 'Lantern Hollow', sky: ['#0b0f17', '#1b2433', '#2e3a4f', '#4a5670'], stars: 70, eclipse: { x: 760, y: 120 },
              glow: null, horizon: 'arches', hz: 'rgba(10,12,20,.9)', cloud: '170,180,215', amb: 'lantern',
              isl: { top: ['#56607a', '#2e3548'], edge: '#171c28', cliff: ['#2a2f3d', '#141720'], dots: ['#ffb347', '#9ff3ff'], kinds: ['lanterns', 'shrine'], tree: 'shadowtree' } },
@@ -584,9 +584,21 @@ const THEMES = {
              cloud: '255,235,245', amb: 'petal',
              isl: { top: ['#b4ec92', '#62ba5c'], edge: '#3f8a3a', cliff: ['#8a5a48', '#5a3a2e'], dots: ['#ff9ec7', '#ffffff', '#ffd1e6'], kinds: ['blossom', 'meadow'], tree: 'blossomtree' } }
 };
+// the Queen's Trial puts a castle in her clan's style in front of her clan's scenery
+const CASTLES = {
+  ember: { name: 'Ember Keep', roof: 'cone' },
+  tide: { name: 'Coral Palace', roof: 'dome' },
+  storm: { name: 'Thunder Citadel', roof: 'cone' },
+  glimmer: { name: 'Starfall Spire', roof: 'spire' },
+  moss: { name: 'Greenwood Hall', roof: 'dome' },
+  gold: { name: 'Sunflower Palace', roof: 'dome' },
+  shadow: { name: 'Lantern Keep', roof: 'spire' },
+  blossom: { name: 'Blossom Palace', roof: 'dome' }
+};
 const skyCache = {};
-function themeSky(key) {
-  if (skyCache[key]) return skyCache[key];
+function themeSky(key, castle) {
+  const ck = castle ? 'castle:' + key : key;
+  if (skyCache[ck]) return skyCache[ck];
   const th = THEMES[key], c = document.createElement('canvas'); c.width = W; c.height = H;
   const b = c.getContext('2d');
   const gr = b.createLinearGradient(0, 0, 0, H);
@@ -620,7 +632,8 @@ function themeSky(key) {
     b.restore();
   }
   paintHorizon(b, th);
-  return (skyCache[key] = c);
+  if (castle) paintCastle(b, th, key);
+  return (skyCache[ck] = c);
 }
 function paintHorizon(b, th) {
   b.fillStyle = th.hz;
@@ -699,19 +712,57 @@ function paintHorizon(b, th) {
       }
       break;
     }
-    case 'castle': {
-      b.beginPath(); b.moveTo(0, H); for (let x = 0; x <= W; x += 60) b.lineTo(x, H - 40 - Math.sin(x * .008) * 25); b.lineTo(W, H); b.fill();
-      b.fillRect(300, H - 120, 360, 120); // castle wall
-      for (let x = 300; x < 660; x += 24) b.fillRect(x, H - 132, 14, 12); // battlements
-      for (const [x, w, h] of [[300, 50, 190], [610, 50, 190], [420, 44, 230], [496, 44, 230], [458, 46, 270]]) {
-        b.fillStyle = th.hz; b.fillRect(x, H - h, w, h);
-        b.beginPath(); b.moveTo(x - 6, H - h); b.lineTo(x + w / 2, H - h - 50); b.lineTo(x + w + 6, H - h); b.fill();
-        b.fillStyle = 'rgba(255,210,90,.85)'; b.beginPath(); b.moveTo(x + w / 2, H - h - 50); b.lineTo(x + w / 2, H - h - 72); b.lineTo(x + w / 2 + 16, H - h - 66); b.lineTo(x + w / 2, H - h - 60); b.fill();
-        b.fillStyle = 'rgba(255,220,140,.55)'; b.fillRect(x + w / 2 - 4, H - h + 30, 8, 14); // lit window
+    case 'sunflowers': { // rolling fields of sunflowers
+      b.fillStyle = 'rgba(120,160,60,.7)'; b.beginPath(); b.moveTo(0, H);
+      for (let x = 0; x <= W; x += 20) b.lineTo(x, H - 105 - Math.sin(x * .006) * 25); b.lineTo(W, H); b.fill();
+      for (let i = 0; i < 40; i++) { const x = rand(0, W), y = H - 100 - Math.sin(x * .006) * 25 + rand(0, 15); b.fillStyle = '#e8b52a'; b.beginPath(); b.arc(x, y, 5, 0, TAU); b.fill(); b.fillStyle = '#6a3e1a'; b.beginPath(); b.arc(x, y, 2, 0, TAU); b.fill(); }
+      b.fillStyle = th.hz; b.beginPath(); b.moveTo(0, H);
+      for (let x = 0; x <= W; x += 20) b.lineTo(x, H - 55 - Math.sin(x * .009 + 1) * 15); b.lineTo(W, H); b.fill();
+      for (let x = 10; x < W; x += rand(22, 34)) { // big sunflowers up front
+        const y = H - 55 - Math.sin(x * .009 + 1) * 15 - rand(10, 30), r = rand(9, 13);
+        b.strokeStyle = '#3f7a2a'; b.lineWidth = 3; b.beginPath(); b.moveTo(x, y); b.lineTo(x, H); b.stroke();
+        b.fillStyle = '#ffd23f'; for (let p = 0; p < 10; p++) { const a = p / 10 * TAU; b.beginPath(); b.ellipse(x + Math.cos(a) * r * .9, y + Math.sin(a) * r * .9, r * .55, r * .25, a, 0, TAU); b.fill(); }
+        b.fillStyle = '#7a4a1e'; b.beginPath(); b.arc(x, y, r * .55, 0, TAU); b.fill();
       }
       break;
     }
   }
+}
+
+// The Queen's castle: same shape everywhere, but roofs, flags and glowing windows follow her clan
+function paintCastle(b, th, key) {
+  const clan = CLANS[key], style = CASTLES[key], body = 'rgba(30,18,45,.92)';
+  const flag = clan.nameColor || clan.color, glowCol = clan.shot.color;
+  b.save();
+  // soft royal glow behind the castle
+  const cg = b.createRadialGradient(480, H - 120, 20, 480, H - 120, 330);
+  cg.addColorStop(0, 'rgba(255,220,140,.35)'); cg.addColorStop(1, 'rgba(255,220,140,0)');
+  b.fillStyle = cg; b.fillRect(0, 0, W, H);
+  b.fillStyle = body;
+  b.beginPath(); b.moveTo(180, H); b.quadraticCurveTo(480, H - 90, 780, H); b.fill(); // castle hill
+  b.fillRect(300, H - 130, 360, 130); // wall
+  for (let x = 300; x < 660; x += 24) b.fillRect(x, H - 142, 14, 12); // battlements
+  b.fillStyle = 'rgba(255,220,150,.5)'; b.beginPath(); b.arc(480, H - 40, 26, Math.PI, 0); b.lineTo(506, H); b.lineTo(454, H); b.fill(); // gate
+  const towers = [[290, 54, 200], [616, 54, 200], [408, 46, 240], [506, 46, 240], [456, 48, 285]];
+  for (const [x, w, h] of towers) {
+    const top = H - h, cx = x + w / 2;
+    b.fillStyle = body; b.fillRect(x, top, w, h);
+    let tip = top - 54;
+    if (style.roof === 'dome') { b.beginPath(); b.arc(cx, top, w / 2 + 4, Math.PI, 0); b.fill(); b.fillRect(cx - 2, top - w / 2 - 18, 4, 16); tip = top - w / 2 - 18; }
+    else if (style.roof === 'spire') { b.beginPath(); b.moveTo(x - 2, top); b.lineTo(cx, top - 95); b.lineTo(x + w + 2, top); b.fill(); tip = top - 95; }
+    else { b.beginPath(); b.moveTo(x - 7, top); b.lineTo(cx, top - 54); b.lineTo(x + w + 7, top); b.fill(); }
+    // clan-colored banner on every tower
+    b.fillStyle = flag; b.fillRect(cx - 1, tip - 22, 2, 22);
+    b.beginPath(); b.moveTo(cx + 1, tip - 22); b.lineTo(cx + 22, tip - 16); b.lineTo(cx + 1, tip - 10); b.fill();
+    // windows glowing with the clan's breath color
+    b.shadowColor = glowCol; b.shadowBlur = 10; b.fillStyle = glowCol;
+    for (let wy = top + 28; wy < H - 150; wy += 44) { b.beginPath(); b.arc(cx, wy, 5, Math.PI, 0); b.lineTo(cx + 5, wy + 10); b.lineTo(cx - 5, wy + 10); b.fill(); }
+    b.shadowBlur = 0;
+  }
+  // big banner over the gate with the clan color and a crown
+  b.fillStyle = flag; b.fillRect(462, H - 125, 36, 48); b.beginPath(); b.moveTo(462, H - 77); b.lineTo(480, H - 88); b.lineTo(498, H - 77); b.fill();
+  b.fillStyle = '#ffd23f'; b.beginPath(); b.moveTo(469, H - 100); b.lineTo(469, H - 112); b.lineTo(475, H - 106); b.lineTo(480, H - 115); b.lineTo(485, H - 106); b.lineTo(491, H - 112); b.lineTo(491, H - 100); b.closePath(); b.fill();
+  b.restore();
 }
 
 /* drifting ambient effects for each arena (embers, bubbles, wind, twinkles, fireflies, petals) */
@@ -731,13 +782,17 @@ function updateAmbient(key, dt, sounds, royal) {
     if (chance(1.4)) AMB.push({ k: 'leaf', x: rand(0, W), y: -10, vx: rand(10, 35), vy: rand(30, 55), life: 15, s: rand(4, 7), ph: rand(0, 6) });
   }
   if (kind === 'petal' && chance(7)) AMB.push({ k: 'petal', x: rand(-50, W), y: -10, vx: rand(20, 50), vy: rand(35, 60), life: 15, s: rand(3, 5.5), ph: rand(0, 6) });
+  if (kind === 'sunny') {
+    if (chance(6)) AMB.push({ k: 'mote', x: rand(0, W), y: H + 10, vx: rand(-8, 8), vy: rand(-25, -50), life: 14, s: rand(1.5, 3), ph: rand(0, 6) });
+    if (AMB.filter(a => a.k === 'butterfly').length < 7 && chance(1)) AMB.push({ k: 'butterfly', x: -20, y: rand(120, H - 80), vx: rand(25, 45), vy: 0, life: 40, s: rand(4, 6), ph: rand(0, 6), col: pick(['#ffffff', '#ff9ec7', '#ffd23f', '#9fd8ff']) });
+  }
   if (kind === 'sunmote' && chance(8)) AMB.push({ k: 'mote', x: rand(0, W), y: H + 10, vx: rand(-8, 8), vy: rand(-25, -50), life: 14, s: rand(1.5, 3), ph: rand(0, 6) });
   if (kind === 'lantern' && chance(.9)) AMB.push({ k: 'lantern', x: rand(40, W - 40), y: H + 20, vx: rand(-6, 6), vy: rand(-18, -30), life: 40, s: rand(6, 10), ph: rand(0, 6) });
   if (royal && chance(4)) AMB.push({ k: 'sparkle', x: rand(0, W), y: rand(0, H * .9), vx: 0, vy: 0, life: 1, s: rand(2, 4.5), ph: 0, gold: true });
   for (const a of AMB) {
     a.life -= dt; a.ph += dt;
     if (a.k === 'firefly') { a.vx += rand(-40, 40) * dt; a.vy += rand(-40, 40) * dt; a.vx = clamp(a.vx, -30, 30); a.vy = clamp(a.vy, -30, 30); }
-    a.x += (a.vx + (a.k === 'ember' || a.k === 'bubble' || a.k === 'leaf' || a.k === 'petal' || a.k === 'mote' || a.k === 'lantern' ? Math.sin(a.ph * 2) * 15 : 0)) * dt; a.y += a.vy * dt;
+    a.x += (a.vx + (a.k === 'ember' || a.k === 'bubble' || a.k === 'leaf' || a.k === 'petal' || a.k === 'mote' || a.k === 'lantern' ? Math.sin(a.ph * 2) * 15 : 0)) * dt; a.y += (a.vy + (a.k === 'butterfly' ? Math.sin(a.ph * 3) * 30 : 0)) * dt;
     if (a.k === 'firefly') { if (a.x < 0) a.x = W; if (a.x > W) a.x = 0; if (a.y < 60) a.vy = Math.abs(a.vy); if (a.y > H) a.vy = -Math.abs(a.vy); }
     if (a.y < -20 || a.y > H + 20 || a.x > W + 200) a.life = 0;
   }
@@ -774,6 +829,12 @@ function drawAmbient(g, key) {
         g.fillStyle = `rgba(232,255,122,${al * .25})`; g.beginPath(); g.arc(a.x, a.y, a.s * 4, 0, TAU); g.fill();
         g.fillStyle = `rgba(245,255,170,${al})`; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill(); break;
       }
+      case 'butterfly': {
+        const f = Math.abs(Math.sin(a.ph * 14));
+        g.fillStyle = a.col;
+        for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(a.x, a.y + sd * a.s * .6 * f, a.s, a.s * .55 * f + .5, 0, 0, TAU); g.fill(); }
+        g.fillStyle = '#3a2a1a'; g.fillRect(a.x - a.s * .6, a.y - .8, a.s * 1.2, 1.6); break;
+      }
       case 'mote':
         g.fillStyle = `rgba(255,225,130,${.5 + .4 * Math.sin(a.ph * 3)})`; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill(); break;
       case 'lantern': { // warm paper lanterns floating up
@@ -792,7 +853,7 @@ function drawAmbient(g, key) {
 // sky + lightning + ambient + low clouds for an arena (or the default title sky when key is null)
 function drawSceneBack(g, key, dt, royal) {
   const th = THEMES[key];
-  g.drawImage(th ? themeSky(key) : bg, 0, 0);
+  g.drawImage(th ? themeSky(key, royal) : bg, 0, 0);
   if (th && th.lightning && LIGHT.flash > 0 && LIGHT.bolt) {
     g.save(); g.strokeStyle = `rgba(220,235,255,${LIGHT.flash})`; g.lineWidth = 3; g.shadowColor = '#bcd8ff'; g.shadowBlur = 16;
     g.beginPath(); LIGHT.bolt.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.restore();
@@ -1469,6 +1530,22 @@ function buildIslandArt(R, kind, themeKey) {
       g.fillStyle = 'rgba(200,205,220,.45)'; for (let i = 1; i <= 3; i++) g.fillRect(-5, R * .22 + i * 9, 10, 6); // stepping stones
       break;
     }
+    case 'sunflowers':
+      for (const [x, y, r] of [[-R * .25, -R * .2, R * .2], [R * .25, -R * .1, R * .17], [0, R * .28, R * .18], [-R * .38, R * .25, R * .12]]) {
+        circ(x + 3, y + 4, r * 1.1, 'rgba(90,60,10,.3)');
+        for (let p = 0; p < 12; p++) { const a = p / 12 * TAU; g.fillStyle = p % 2 ? '#ffd23f' : '#ffc21a'; g.beginPath(); g.ellipse(x + Math.cos(a) * r * .75, y + Math.sin(a) * r * .75, r * .45, r * .2, a, 0, TAU); g.fill(); }
+        circ(x, y, r * .5, '#7a4a1e');
+        for (let d = 0; d < 6; d++) circ(x + Math.cos(d) * r * .25, y + Math.sin(d) * r * .25, 1.2, '#4a2a10');
+      }
+      break;
+    case 'hay':
+      g.strokeStyle = 'rgba(170,120,40,.6)'; g.lineWidth = 1.5;
+      for (let i = 0; i < 12; i++) { const [x, y] = spot(.75); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y - 7); g.stroke(); } // wheat
+      for (const [x, y] of [[-R * .2, R * .05], [R * .22, -R * .2], [R * .15, R * .3]]) {
+        const r = R * .16; circ(x + 3, y + 4, r, 'rgba(90,60,10,.35)'); circ(x, y, r, '#e6b84a');
+        g.strokeStyle = '#b8862a'; g.lineWidth = 1.5; g.beginPath(); for (let a = 0; a < 12; a += .3) g.lineTo(x + Math.cos(a) * a / 12 * r, y + Math.sin(a) * a / 12 * r); g.stroke();
+      }
+      break;
     case 'blossom':
       for (let i = 0; i < 26; i++) { const [x, y] = spot(.7); g.fillStyle = pick(['#ffc2dc', '#ff9ec7', '#ffffff']); g.beginPath(); g.ellipse(x, y, 2.6, 1.6, rand(0, 3), 0, TAU); g.fill(); }
       break;
@@ -2077,7 +2154,7 @@ function drawPortrait() {
 function showStory() {
   const r = save.round, k = save.opponents[r], c = CLANS[k];
   mode = 'menu';
-  $('stTrial').textContent = `Trial ${r + 1}: ${TRIALS[r]} · ${THEMES[k].name}`;
+  $('stTrial').textContent = `Trial ${r + 1}: ${TRIALS[r]} · ${isQueenRound(r) ? CASTLES[k].name : THEMES[k].name}`;
   $('stProg').innerHTML = TRIALS.map((_, i) => `<div class="pip ${i < r ? 'done' : i === r ? 'now' : ''}"></div>`).join('');
   $('stName').textContent = rivalName(r);
   $('stName').style.color = isQueenRound(r) ? '#ffd23f' : nameColor(c);
