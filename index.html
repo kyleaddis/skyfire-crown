@@ -93,6 +93,10 @@ label{font-size:18px}
 
 /* crown */
 #crown{justify-content:flex-end;padding-bottom:26px}
+#introBox{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:780px;max-width:780px;text-align:left;padding:14px 22px;cursor:pointer}
+#introWho{font-weight:700;color:var(--gold);font-size:18px;margin-bottom:2px}
+#introText{font-size:21px;line-height:1.4;min-height:60px}
+.introBar{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
 #crown .panel{padding:14px 26px}
 
 /* audio / fullscreen toggles (menus and pause screen) */
@@ -241,6 +245,15 @@ button.icon.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;h
         <li>Tap <b>Add</b>, then open <b>Skyfire</b> from your Home Screen</li>
       </ol>
       <div class="row"><button id="btnInstallOk" class="big">Got it!</button></div>
+    </div>
+  </div>
+
+  <div id="intro" class="screen">
+    <div id="introBox" class="panel">
+      <div id="introWho"></div>
+      <div id="introText"></div>
+      <div class="introBar"><div id="introDots" class="progress" style="margin:0"></div>
+        <div class="row" style="margin:0"><button id="introSkip" class="alt">Skip</button><button id="introNext">Next ▶</button></div></div>
     </div>
   </div>
 
@@ -1355,7 +1368,7 @@ checkOrientation();
 /* ---------------- Game state ---------------- */
 let mode = 'menu', paused = false, G = null, T = 0;
 const save = { clan: null, name: '', round: 0, opponents: [], diff: 1 };
-const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown', 'install', 'powers', 'custom'];
+const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown', 'install', 'powers', 'custom', 'intro'];
 function show(id) { for (const s of screens) $(s).classList.toggle('show', s === id); }
 
 const MINX = 34, MAXX = W - 34, MINY = 84, MAXY = H - 30;
@@ -2571,20 +2584,200 @@ function drawMenu(dt) {
 }
 
 let crownDragons = [];
+// the crowning: the Queen flies in, lowers the Skyfire Crown onto your head, then fireworks and bows
+const CROWN = { t: 0, queenKey: null, landed: false, fwT: 0, panel: false };
+const easeOut = u => 1 - (1 - u) * (1 - u);
 function drawCrown(dt) {
-  const g = ctx;
+  const g = ctx, c = CROWN; c.t += dt;
+  const px = W / 2, py = 250 + Math.sin(T * 1.5) * 6, headY = py - 27 * 2.6;
   g.drawImage(bg, 0, 0);
   drawClouds(g, dt, false);
-  const sun = g.createRadialGradient(W / 2, 250, 20, W / 2, 250, 300);
-  sun.addColorStop(0, 'rgba(255,220,130,.55)'); sun.addColorStop(1, 'rgba(255,220,130,0)');
+  const glowA = c.landed ? .55 : .3;
+  const sun = g.createRadialGradient(px, 250, 20, px, 250, 300);
+  sun.addColorStop(0, `rgba(255,220,130,${glowA})`); sun.addColorStop(1, 'rgba(255,220,130,0)');
   g.fillStyle = sun; g.fillRect(0, 0, W, H);
-  g.save(); g.translate(W / 2, 250); g.rotate(T * .1);
-  g.fillStyle = 'rgba(255,230,160,.08)';
-  for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(-40, -520); g.lineTo(40, -520); g.closePath(); g.fill(); }
+  if (c.landed) {
+    g.save(); g.translate(px, 250); g.rotate(T * .1); g.fillStyle = 'rgba(255,230,160,.08)';
+    for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(-40, -520); g.lineTo(40, -520); g.closePath(); g.fill(); }
+    g.restore();
+  }
+  // everyone else: watching, then bowing once the crown lands
+  for (const cd of crownDragons) {
+    const bow = c.landed ? Math.min(1, (c.t - 3) * 2) : 0;
+    drawDragon(g, CLANS[cd.key], cd.x, cd.y + bow * 6, cd.ang + (c.landed ? Math.sin(T * 2 + cd.x) * .06 : 0), .8 - bow * .08, T * .5 + cd.x, { shadow: true });
+  }
+  // the old Queen (revealed as her clan) flies down carrying the crown, then bows too
+  const qk = c.queenKey;
+  if (qk) {
+    const u = easeOut(Math.min(1, c.t / 1.4)), qx = px, qy = -120 + (70 + 120) * u - (c.landed ? Math.min(1, (c.t - 3) * 2) * -8 : 0);
+    const ag = g.createRadialGradient(qx, qy, 10, qx, qy, 80); ag.addColorStop(0, 'rgba(255,215,100,.4)'); ag.addColorStop(1, 'rgba(255,215,100,0)');
+    g.fillStyle = ag; g.beginPath(); g.arc(qx, qy, 80, 0, TAU); g.fill();
+    drawDragon(g, CLANS[qk], qx, qy, Math.PI / 2, 1.5, T, { shadow: true, crown: c.t < 1.6 });
+  }
+  // the crown floats down onto your head
+  if (!c.landed && c.t >= 1.6) {
+    const u = Math.min(1, (c.t - 1.6) / 1.4), e = u * u * (3 - 2 * u), cy = 70 + 27 * 1.5 + (headY - 70 - 27 * 1.5) * e;
+    for (let i = 0; i < 2; i++) P.push({ x: px + rand(-10, 10), y: cy + rand(-6, 6), vx: rand(-20, 20), vy: rand(-30, -10), life: .6, max: .6, color: pick(['#ffd23f', '#fff3b0']), size: 2.5, type: 'star', rot: 0, vr: 3, g: 0 });
+    const cg = g.createRadialGradient(px, cy, 2, px, cy, 40); cg.addColorStop(0, 'rgba(255,240,170,.8)'); cg.addColorStop(1, 'rgba(255,240,170,0)');
+    g.fillStyle = cg; g.beginPath(); g.arc(px, cy, 40, 0, TAU); g.fill();
+    g.save(); g.translate(px, cy); g.rotate(Math.sin(c.t * 4) * .2); drawCrownTop(g, 0, 0, 10.5 + 7.7 * e); g.restore();
+    if (u >= 1) {
+      c.landed = true;
+      ring(px, headY, '#ffd23f', 140); ring(px, headY, '#ffffff', 90); burst(px, headY, '#ffd23f', 50, 320, 'star', 4);
+      SFX.win(); c.flash = 1;
+      for (const cd of crownDragons) if (Math.random() < .6) floatText(cd.x, cd.y - 40, pick(['Hooray!', 'Long live the Queen!', 'Yay!', 'Woohoo!']), '#fff3d1', 16);
+    }
+  }
+  drawDragon(g, lookClan(save.clan), px, py, -Math.PI / 2, 2.6, T, { shadow: true, crown: c.landed });
+  // fireworks and confetti after the crowning
+  if (c.landed) {
+    c.fwT -= dt;
+    if (c.fwT <= 0) {
+      c.fwT = rand(.25, .5);
+      const fx = rand(80, W - 80), fy = rand(40, 260), col = pick(['#ffd166', '#ff5d8f', '#7ce8ff', '#b6f26b', '#c9a7ff', '#ff8c42']);
+      for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, sp = rand(120, 200); P.push({ x: fx, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1, max: 1.1, color: col, size: 2.6, type: i % 3 ? 'dot' : 'star', rot: 0, vr: 2, g: 90 }); }
+      ring(fx, fy, col, 60); tone(rand(250, 420), .12, 'triangle', .025);
+    }
+    if (Math.random() < .5) P.push({ x: rand(0, W), y: -10, vx: rand(-30, 30), vy: rand(60, 120), life: 4, max: 4, color: pick(['#ffd166', '#ff8c42', '#7ce8ff', '#ff5d8f', '#b6f26b', '#c9a7ff']), size: 4, type: 'confetti', rot: rand(0, 6), vr: rand(-6, 6), g: 30 });
+  }
+  drawFx(g);
+  drawClouds(g, dt, true);
+  if (c.flash > 0) { g.fillStyle = `rgba(255,250,220,${c.flash * .7})`; g.fillRect(0, 0, W, H); c.flash = Math.max(0, c.flash - dt * 2.5); }
+  if (!c.panel && c.t > 4.8) { c.panel = true; show('crown'); }
+}
+
+/* ---------------- Story intro: a short storybook before the first trial ---------------- */
+let skyreachArt = null;
+function buildSkyreach() { // side view of the floating kingdom: island, waterfalls and the royal castle
+  const c = document.createElement('canvas'), k = 2, w = 520, h = 420; c.width = w * k; c.height = h * k;
+  const g = c.getContext('2d'); g.scale(k, k); g.translate(0, 40); // room above for the tallest flag
+  // rocky underside tapering to a point
+  const rock = g.createLinearGradient(0, 230, 0, 370); rock.addColorStop(0, '#7a5a6a'); rock.addColorStop(1, '#3a2a40');
+  g.fillStyle = rock; g.beginPath(); g.moveTo(40, 232);
+  const under = [[70, 270], [110, 285], [140, 320], [190, 330], [230, 365], [270, 375], [300, 350], [350, 335], [390, 300], [440, 285], [480, 240]];
+  for (const [x, y] of under) g.lineTo(x, y);
+  g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2;
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(90 + i * 60, 245); g.lineTo(110 + i * 55, 300 + (i % 2) * 20); g.stroke(); }
+  // waterfalls
+  for (const x of [95, 420]) {
+    const wf = g.createLinearGradient(0, 230, 0, 380); wf.addColorStop(0, 'rgba(170,230,255,.9)'); wf.addColorStop(1, 'rgba(170,230,255,0)');
+    g.fillStyle = wf; g.fillRect(x, 228, 14, 150);
+  }
+  // grassy top
+  g.fillStyle = '#6fcf5a'; g.beginPath(); g.moveTo(30, 236);
+  for (let x = 30; x <= 490; x += 20) g.lineTo(x, 222 + Math.sin(x * .05) * 5);
+  g.lineTo(490, 240); g.lineTo(30, 240); g.closePath(); g.fill();
+  g.fillStyle = '#4caf50'; g.fillRect(30, 234, 460, 8);
+  // little trees
+  for (const x of [60, 120, 400, 460]) { g.fillStyle = '#6b4a30'; g.fillRect(x - 2, 200, 4, 26); g.fillStyle = '#2e7d32'; g.beginPath(); g.arc(x, 196, 16, 0, TAU); g.fill(); g.fillStyle = '#4caf50'; g.beginPath(); g.arc(x - 4, 191, 9, 0, TAU); g.fill(); }
+  // the castle
+  const stone = '#ece4f7', shade = '#c9bde0', roof = '#8b5cf6';
+  g.fillStyle = shade; g.fillRect(150, 150, 220, 75); g.fillStyle = stone; g.fillRect(150, 150, 220, 70);
+  for (let x = 150; x < 370; x += 20) g.fillRect(x, 142, 12, 10);
+  g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(260, 205, 16, Math.PI, 0); g.lineTo(276, 222); g.lineTo(244, 222); g.fill(); // gate
+  const flagCols = PICKABLE.map(k2 => CLANS[k2].nameColor || CLANS[k2].color);
+  [[150, 34, 120], [336, 34, 120], [200, 30, 150], [290, 30, 150], [243, 34, 185]].forEach(([x, tw, th], i) => {
+    const top = 222 - th;
+    g.fillStyle = stone; g.fillRect(x, top, tw, th); g.fillStyle = shade; g.fillRect(x + tw - 6, top, 6, th);
+    g.fillStyle = roof; g.beginPath(); g.moveTo(x - 5, top); g.lineTo(x + tw / 2, top - 42); g.lineTo(x + tw + 5, top); g.closePath(); g.fill();
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(x + tw / 2, top - 44, 3, 0, TAU); g.fill();
+    g.fillStyle = flagCols[(i * 3) % 8]; g.fillRect(x + tw / 2 - 1, top - 64, 2, 20); g.beginPath(); g.moveTo(x + tw / 2 + 1, top - 64); g.lineTo(x + tw / 2 + 18, top - 58); g.lineTo(x + tw / 2 + 1, top - 52); g.fill();
+    g.fillStyle = '#ffd27a'; for (let wy = top + 18; wy < 200; wy += 32) { g.beginPath(); g.arc(x + tw / 2, wy, 4, Math.PI, 0); g.lineTo(x + tw / 2 + 4, wy + 9); g.lineTo(x + tw / 2 - 4, wy + 9); g.fill(); }
+  });
+  // bunting with every clan's color
+  flagCols.forEach((col, i) => { g.fillStyle = col; const x = 160 + i * 26; g.beginPath(); g.moveTo(x, 158); g.lineTo(x + 18, 158); g.lineTo(x + 9, 170); g.fill(); });
+  return { canvas: c, w, h };
+}
+// the Skyfire Crown, side view, with dancing flames
+function drawSkyfireCrown(g, x, y, s, t) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  const gl = g.createRadialGradient(0, -10, 5, 0, -10, 90); gl.addColorStop(0, 'rgba(255,200,90,.55)'); gl.addColorStop(1, 'rgba(255,200,90,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(0, -10, 90, 0, TAU); g.fill();
+  for (const [fx, h] of [[-36, 26], [0, 38], [36, 26]]) { // flames on the three tallest points
+    const f = 1 + Math.sin(t * 12 + fx) * .12;
+    g.fillStyle = '#ff7a2f'; g.beginPath(); g.moveTo(fx - 9, -28); g.quadraticCurveTo(fx - 10, -28 - h * f * .6, fx, -28 - h * f); g.quadraticCurveTo(fx + 10, -28 - h * f * .6, fx + 9, -28); g.fill();
+    g.fillStyle = '#ffd166'; g.beginPath(); g.moveTo(fx - 5, -28); g.quadraticCurveTo(fx - 5, -28 - h * f * .4, fx, -28 - h * f * .65); g.quadraticCurveTo(fx + 5, -28 - h * f * .4, fx + 5, -28); g.fill();
+  }
+  const gold = g.createLinearGradient(0, -40, 0, 30); gold.addColorStop(0, '#fff1a8'); gold.addColorStop(1, '#e09a1a');
+  g.fillStyle = gold; g.strokeStyle = '#a8620f'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(-50, 20); g.lineTo(-54, -24); g.lineTo(-36, -4); g.lineTo(-18, -34); g.lineTo(0, -6); g.lineTo(18, -34); g.lineTo(36, -4); g.lineTo(54, -24); g.lineTo(50, 20); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); rr(g, -54, 14, 108, 16, 6); g.fill(); g.stroke();
+  for (const [gx, col] of [[-30, '#7ce8ff'], [0, '#ff5d8f'], [30, '#9be36b']]) { g.fillStyle = col; g.beginPath(); g.arc(gx, 22, 5, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
   g.restore();
-  for (const cd of crownDragons) drawDragon(g, CLANS[cd.key], cd.x, cd.y, cd.ang + Math.sin(T * 2 + cd.x) * .06, .8, T * .5 + cd.x, { shadow: true });
-  drawDragon(g, lookClan(save.clan), W / 2, 250 + Math.sin(T * 1.5) * 6, -Math.PI / 2, 2.6, T, { shadow: true, crown: true });
-  if (Math.random() < .5) P.push({ x: rand(0, W), y: -10, vx: rand(-30, 30), vy: rand(60, 120), life: 4, max: 4, color: pick(['#ffd166', '#ff8c42', '#7ce8ff', '#ff5d8f', '#b6f26b', '#c9a7ff']), size: 4, type: 'confetti', rot: rand(0, 6), vr: rand(-6, 6), g: 30 });
+}
+// a mysterious golden silhouette: the Queen's clan stays a surprise until the final trial
+const QUEEN_SILHOUETTE = { key: 'queen', color: '#1c1430', dark: '#ffd166', wing: '#2a1f45', horn: '#ffd166', eye: '#ffe08a', crest: '' };
+const INTRO = { i: 0, t: 0, chars: 0 };
+function introSlides() {
+  const c = CLANS[save.clan];
+  return [
+    { who: '', text: 'High above the clouds floats Skyreach, a kingdom where dragons from every clan live together.' },
+    { who: '', text: 'Skyreach is ruled by the kind and wise Queen Solenne. Nobody has seen her up close in a very long time...' },
+    { who: 'Queen Solenne', text: 'Dragons of Skyreach! I have watched over our kingdom for a hundred years. It is time for a new queen to wear the Skyfire Crown.' },
+    { who: 'Queen Solenne', text: 'Fly in five friendly Sky Trials. Win them with courage and kindness, and the crown will be yours!' },
+    { who: save.name, text: `${save.name} of the ${c.name} clan spread their wings. "I'm going to be the next queen!"` }
+  ];
+}
+function startIntro() {
+  mode = 'intro'; Object.assign(INTRO, { i: 0, t: 0, chars: 0 }); P = []; TX = [];
+  if (!skyreachArt) skyreachArt = buildSkyreach();
+  show('intro'); renderIntro();
+}
+function renderIntro() {
+  const sl = introSlides(), cur = sl[INTRO.i];
+  $('introWho').textContent = cur.who; $('introWho').style.display = cur.who ? '' : 'none';
+  $('introText').textContent = cur.text.slice(0, Math.floor(INTRO.chars));
+  $('introText').style.fontStyle = cur.who ? 'normal' : 'italic';
+  $('introDots').innerHTML = sl.map((_, i) => `<div class="pip ${i < INTRO.i ? 'done' : i === INTRO.i ? 'now' : ''}"></div>`).join('');
+  $('introNext').textContent = INTRO.i === sl.length - 1 ? 'Begin! ▶' : 'Next ▶';
+}
+function introNext(quiet) {
+  if (mode !== 'intro') return;
+  if (!quiet) SFX.click();
+  const sl = introSlides(), full = sl[INTRO.i].text;
+  if (INTRO.chars < full.length) { INTRO.chars = full.length; renderIntro(); return; } // first tap finishes the typing
+  if (INTRO.i >= sl.length - 1) { endIntro(); return; }
+  INTRO.i++; INTRO.t = 0; INTRO.chars = 0; renderIntro();
+}
+function endIntro() { P = []; TX = []; showStory(); }
+function updateIntro(dt) {
+  const full = introSlides()[INTRO.i].text;
+  INTRO.t += dt;
+  if (INTRO.chars < full.length) { INTRO.chars = Math.min(full.length, INTRO.chars + dt * 38); renderIntro(); }
+  else if (INTRO.t > full.length / 38 + 4.5) introNext(true); // auto-advance after a pause
+}
+function drawIntro(dt) {
+  const g = ctx, i = INTRO.i, t = INTRO.t;
+  g.drawImage(bg, 0, 0);
+  drawClouds(g, dt, false);
+  const art = skyreachArt, ax = W / 2 - art.w / 2, ay = 110 + Math.sin(T * .8) * 4;
+  g.globalAlpha = i === 3 ? .45 : 1; // dim the castle while the crown shines
+  g.drawImage(art.canvas, ax, ay, art.w, art.h);
+  g.globalAlpha = 1;
+  if (i === 0) { // every clan circling the kingdom
+    PICKABLE.forEach((k, n) => {
+      const a = T * .4 + n * TAU / 8, x = W / 2 + Math.cos(a) * 400, y = 230 + Math.sin(a) * 150;
+      drawDragon(g, CLANS[k], x, y, Math.atan2(Math.cos(a) * 150, -Math.sin(a) * 400), .6, T + n, { shadow: true });
+    });
+  }
+  if (i >= 1 && i <= 3) { // the Queen, a glowing silhouette
+    const qy = i === 1 ? 20 + easeOut(Math.min(1, t / 1.5)) * 55 : 75, qa = i === 3 ? .5 : 1;
+    const ag = g.createRadialGradient(W / 2, qy, 10, W / 2, qy, 120); ag.addColorStop(0, `rgba(255,215,100,${.5 * qa})`); ag.addColorStop(1, 'rgba(255,215,100,0)');
+    g.fillStyle = ag; g.beginPath(); g.arc(W / 2, qy, 120, 0, TAU); g.fill();
+    g.globalAlpha = qa; drawDragon(g, QUEEN_SILHOUETTE, W / 2, qy, Math.PI / 2, 1.5, T, { crown: i < 3 }); g.globalAlpha = 1;
+    if (Math.random() < .3) P.push({ x: W / 2 + rand(-70, 70), y: qy + rand(-50, 50), vx: 0, vy: -20, life: .8, max: .8, color: '#ffe08a', size: 2.5, type: 'star', rot: 0, vr: 2, g: 0 });
+  }
+  if (i >= 2) { // dragons gather to listen
+    const crowd = PICKABLE.filter(k => k !== save.clan).slice(0, 6), spots = [[110, 300], [180, 370], [90, 410], [850, 300], [780, 370], [870, 410]];
+    crowd.forEach((k, n) => { const [x, y] = spots[n]; drawDragon(g, CLANS[k], x, y + Math.sin(T * 2 + n) * 3, Math.atan2(150 - y, W / 2 - x), .6, T + n, { shadow: true }); });
+  }
+  if (i === 3) drawSkyfireCrown(g, W / 2, 250 + Math.sin(T * 2) * 6, 1.4 * easeOut(Math.min(1, t / 1)), T);
+  if (i === 4) { // you fly up, ready for the trials
+    const u = easeOut(Math.min(1, t / 1.8)), y = 640 - u * 340;
+    drawDragon(g, lookClan(save.clan), W / 2, y, -Math.PI / 2, 1.9, T, { shadow: true, fast: u < 1 });
+    if (Math.random() < .5) P.push({ x: W / 2 + rand(-30, 30), y: y + 70, vx: rand(-20, 20), vy: 60, life: .7, max: .7, color: pick(['#ffd166', '#ffffff', nameColor(lookClan(save.clan))]), size: 3, type: 'star', rot: 0, vr: 3, g: 0 });
+  }
   drawFx(g);
   drawClouds(g, dt, true);
 }
@@ -2724,12 +2917,14 @@ function showResult() {
 
 function showCrown() {
   mode = 'crown'; P = []; TX = [];
-  const others = PICKABLE.filter(k => k !== save.clan);
-  const spots = [[110, 110], [150, 260], [250, 380], [850, 110], [810, 260], [710, 380], [480, 45]];
+  Object.assign(CROWN, { t: 0, queenKey: save.opponents[4], landed: false, fwT: 0, panel: false, flash: 0 });
+  const others = PICKABLE.filter(k => k !== save.clan && k !== CROWN.queenKey); // the Queen herself flies in separately
+  const spots = [[110, 120], [150, 270], [250, 390], [850, 120], [810, 270], [710, 390]];
   crownDragons = others.map((k, i) => ({ key: k, x: spots[i][0], y: spots[i][1], ang: Math.atan2(230 - spots[i][1], W / 2 - spots[i][0]) }));
   $('crownTitle').textContent = `All hail Queen ${save.name}!`;
   $('crownText').textContent = `${save.name} of the ${CLANS[save.clan].name} clan flew with courage and kindness, and is now the Dragon Queen of Skyreach.`;
-  show('crown'); SFX.win();
+  show(null); // the panel appears after the crown lands
+  SFX.special();
 }
 
 function togglePause() {
@@ -2757,8 +2952,12 @@ $('btnBegin').onclick = () => {
   const rivals = PICKABLE.filter(k => k !== save.clan);
   for (let i = rivals.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rivals[i], rivals[j]] = [rivals[j], rivals[i]]; }
   save.opponents = rivals.slice(0, 5); save.round = 0; // 4 rivals, then the Queen: a Super dragon from a clan you haven't faced
-  showStory();
+  startIntro();
 };
+$('introBox').onclick = () => introNext();
+$('introNext').onclick = ev => { ev.stopPropagation(); introNext(); };
+$('introSkip').onclick = ev => { ev.stopPropagation(); SFX.click(); endIntro(); };
+cv.addEventListener('pointerdown', () => { if (mode === 'crown' && !CROWN.landed && CROWN.t < 3) CROWN.t = Math.max(CROWN.t, 1.6); }); // tap to hurry the crowning
 $('btnFly').onclick = () => { SFX.click(); startRound(); };
 $('resQuit').onclick = () => { SFX.click(); toTitle(); };
 $('btnResume').onclick = () => { SFX.click(); togglePause(); };
@@ -2774,6 +2973,7 @@ function frame(now) {
       if (!paused) { update(dt); updateFx(dt); }
       drawBattle(paused ? 0 : dt);
     } else if (mode === 'crown') { updateFx(dt); drawCrown(dt); }
+    else if (mode === 'intro') { updateFx(dt); updateIntro(dt); drawIntro(dt); }
     else { updateFx(dt); drawMenu(dt); }
     if ($('select').classList.contains('show')) drawPreviews();
     if ($('story').classList.contains('show')) drawPortrait();
