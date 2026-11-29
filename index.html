@@ -461,6 +461,14 @@ function mnote(m, t, dur, type, vol, attack = .01) {
   o.connect(g).connect(MUSICBUS); o.start(t); o.stop(t + dur + .05);
 }
 function drum(kind, t) {
+  if (kind === 'tom') { // deep friendly tom for the tribal Ember Peaks beat
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(70, t + .22);
+    g.gain.setValueAtTime(.22, t); g.gain.exponentialRampToValueAtTime(.001, t + .28);
+    o.connect(g).connect(MUSICBUS); o.start(t); o.stop(t + .3);
+    return;
+  }
+  if (kind === 'clap') { drum('snare', t); drum('snare', t + .012); return; }
   if (kind === 'kick') {
     const o = AC.createOscillator(), g = AC.createGain();
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + .14);
@@ -470,13 +478,18 @@ function drum(kind, t) {
   }
   const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
   src.buffer = NOISE;
-  const snare = kind === 'snare';
-  f.type = snare ? 'bandpass' : 'highpass'; f.frequency.value = snare ? 1800 : 7500;
-  const vol = snare ? .11 : .028, dur = snare ? .13 : .035;
+  const snare = kind === 'snare', shaker = kind === 'shaker', tick = kind === 'tick';
+  f.type = snare ? 'bandpass' : 'highpass'; f.frequency.value = snare ? 1800 : shaker ? 5500 : 7500;
+  const vol = snare ? .11 : shaker ? .03 : tick ? .018 : .028, dur = snare ? .13 : shaker ? .06 : .035;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   src.connect(f).connect(g).connect(MUSICBUS); src.start(t, Math.random() * .3); src.stop(t + dur + .02);
 }
-const CHORDS = { C:[60,64,67], Am:[57,60,64], F:[53,57,60], G:[55,59,62] };
+const CHORDS = { C:[60,64,67], Am:[57,60,64], F:[53,57,60], G:[55,59,62], Dm:[50,53,57], Em:[52,55,59], E:[52,56,59], D:[50,54,57], Bb:[46,50,53], A:[57,61,64] };
+// write melodies as note names, 8 per bar ('.' = hold); C4 = middle C
+function notes(str) {
+  const N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  return str.trim().split(/[\s|]+/).filter(Boolean).map(tk => tk === '.' ? 0 : 12 * (+tk.slice(-1) + 1) + N[tk[0]] + (tk[1] === '#' ? 1 : tk[1] === 'b' ? -1 : 0));
+}
 // melodies: one MIDI note per 8th-note step, 0 = hold / rest. 8 bars of 8 steps.
 const TRACKS = {
   menu: { bpm: 92, chords: ['C','Am','F','G','C','Am','F','G'],
@@ -484,7 +497,54 @@ const TRACKS = {
           76,0,79,0,77,0,76,0, 72,0,76,0,81,0,0,0, 79,0,77,0,76,0,74,0, 74,0,0,0,71,0,0,0] },
   battle: { bpm: 138, chords: ['Am','F','C','G','Am','F','C','G'],
     mel: [69,0,72,0,76,0,74,72, 72,0,69,0,65,0,67,69, 67,0,72,0,76,0,79,0, 79,0,77,76,74,0,71,0,
-          76,0,77,76,74,0,72,0, 72,0,74,72,69,0,65,0, 67,0,72,74,76,0,79,0, 79,0,0,0,74,0,0,0] }
+          76,0,77,76,74,0,72,0, 72,0,74,72,69,0,65,0, 67,0,72,74,76,0,79,0, 79,0,0,0,74,0,0,0] },
+
+  /* ---- one battle tune per arena (style = drums / bass / arpeggio / lead instrument) ---- */
+  arena_ember: { bpm: 140, chords: ['Am','Am','F','G','Am','Am','Dm','E'],  // fiery and bold, tribal toms
+    mel: notes(`A4 . C5 . E5 . A5 . | G5 . E5 . C5 D5 E5 . | F5 . E5 . C5 . A4 . | B4 . D5 . G5 . F5 E5 |
+                E5 . A5 . G5 E5 C5 . | D5 E5 C5 . A4 . . . | D5 . F5 . A5 . F5 D5 | E5 . G#5 . B5 . . .`),
+    style: { drums: { kick: 'x...x...', tom: '..x..xx.', hat: 'x.x.x.x.' }, bass: 'drive', arp: { wave: 'square', vol: .012, every: 1, oct: 12, len: .5 },
+             lead: { wave: 'square', vol: .03, oct: 0, double: 'triangle', dvol: .05, alt: true } } },
+  arena_tide: { bpm: 120, chords: ['C','F','G','C','C','F','G','C'],      // calypso with a steel drum
+    mel: notes(`E5 . G5 E5 . C5 D5 E5 | F5 . A5 F5 . C5 D5 F5 | G5 . B5 G5 . D5 E5 F5 | E5 . C5 . G4 . . . |
+                C5 E5 G5 . A5 G5 E5 . | F5 A5 C6 . A5 F5 . . | D5 G5 B5 . A5 G5 F5 D5 | C5 . . . . . . .`),
+    style: { drums: { kick: 'x..x....', snare: '...x..x.', shaker: 'xxxxxxxx' }, bass: 'bounce',
+             lead: { wave: 'triangle', vol: .07, oct: 0, short: true, double: 'sine', dvol: .025, doubleOct: 12 } } },
+  arena_storm: { bpm: 150, chords: ['Dm','Bb','C','Dm','Dm','Bb','C','A'], // stormy and driving
+    mel: notes(`D5 . . A4 D5 F5 E5 D5 | D5 . . F4 A#4 D5 C5 A#4 | C5 . . G4 C5 E5 D5 C5 | A4 . D5 . F5 . A5 . |
+                A5 . G5 F5 E5 . F5 . | D5 . F5 . A#5 . A5 G5 | G5 . E5 . C5 . E5 G5 | A5 . . . C#5 . E5 .`),
+    style: { drums: { kick: 'x..xx...', snare: '..x...x.', hat: 'xxxxxxxx', roll: true }, bass: 'drive', arp: { wave: 'sawtooth', vol: .01, every: 1, oct: 12, len: .4 },
+             lead: { wave: 'sawtooth', vol: .022, oct: 0, double: 'triangle', dvol: .05, alt: true } } },
+  arena_glimmer: { bpm: 84, chords: ['F','C','Dm','Bb','F','C','Bb','C'],  // dreamy music box, no drums
+    mel: notes(`A4 . C5 . F5 . E5 . | G4 . C5 . E5 . D5 . | F4 . A4 . D5 . C5 . | D5 . . . A#4 . . . |
+                C5 . F5 . A5 . G5 . | E5 . G5 . C6 . A#5 . | A5 . F5 . D5 . F5 . | E5 . . . G4 . . .`),
+    style: { pad: .03, arp: { wave: 'sine', vol: .02, every: 2, oct: 24, len: .8 }, bass: 'long',
+             lead: { wave: 'sine', vol: .06, oct: 12, short: true, double: 'sine', dvol: .015, doubleOct: 12 } } },
+  arena_moss: { bpm: 108, chords: ['G','C','G','D','Em','C','D','G'],     // folky forest flute
+    mel: notes(`D5 . G5 . B5 . A5 G5 | E5 . G5 . C6 . B5 A5 | B5 . G5 . D5 . G5 . | A5 . F#5 . D5 . . . |
+                E5 . G5 . B5 . A5 G5 | G5 . E5 . C5 . E5 G5 | F#5 . A5 . D6 . C6 A5 | G5 . . . . . . .`),
+    style: { drums: { kick: 'x...x...', snare: '......x.', shaker: '..x...x.' }, bass: 'walk', arp: { wave: 'triangle', vol: .02, every: 2, oct: 12, len: 1 },
+             lead: { wave: 'sine', vol: .07, oct: 0, attack: .04 } } },
+  arena_gold: { bpm: 126, chords: ['C','G','Am','F','C','G','F','G'],      // sunny pop with handclaps
+    mel: notes(`G5 . E5 G5 . E5 C5 . | D5 . G5 . B5 . D6 . | C6 . A5 . E5 . A5 . | A5 . G5 F5 . C5 . . |
+                E5 G5 C6 . G5 E5 G5 . | B5 . D6 . B5 G5 . . | A5 . C6 . A5 F5 A5 . | G5 . . . D5 E5 F5 .`),
+    style: { drums: { kick: 'x...x.x.', clap: '..x...x.', hat: '.x.x.x.x' }, bass: 'bounce', arp: { wave: 'square', vol: .012, every: 1, oct: 12, len: .5 },
+             lead: { wave: 'square', vol: .028, oct: 0, double: 'triangle', dvol: .045 } } },
+  arena_shadow: { bpm: 96, chords: ['Am','Em','F','Em','Am','Em','Dm','E'], // mysterious but cozy
+    mel: notes(`E5 . . . A4 . C5 . | B4 . . . G4 . E4 . | A4 . C5 . F5 . E5 . | E5 . . . . . B4 . |
+                C5 . E5 . A5 . G5 . | G5 . E5 . B4 . . . | D5 . F5 . A5 . F5 . | G#5 . . . E5 . . .`),
+    style: { pad: .022, drums: { tick: '.x.x.x.x', kick: 'x.......' }, bass: 'pluck', arp: { wave: 'triangle', vol: .018, every: 1, oct: 12, len: .4 },
+             lead: { wave: 'triangle', vol: .055, oct: 0 } } },
+  arena_blossom: { bpm: 104, chords: ['F','Dm','Bb','C','F','Dm','Bb','C'], // sweet and gentle bells
+    mel: notes(`C5 . F5 . A5 . . G5 | F5 . D5 . A4 . . . | D5 . F5 . A#5 . A5 G5 | G5 . . . E5 . C5 . |
+                A5 . C6 . A5 . F5 . | A5 . F5 . D5 . F5 . | G5 . A#5 . D6 . C6 A#5 | C6 . . . . . . .`),
+    style: { pad: .02, drums: { kick: 'x...x...', shaker: '..x...x.' }, bass: 'long', arp: { wave: 'triangle', vol: .02, every: 1, oct: 12, len: .8 },
+             lead: { wave: 'sine', vol: .065, oct: 0, double: 'sine', dvol: .015, doubleOct: 12 } } },
+  arena_castle: { bpm: 116, chords: ['C','F','G','C','Am','F','G','C'],    // royal fanfare for the Queen
+    mel: notes(`G4 . . C5 C5 . E5 . | F5 . . C5 F5 . A5 . | G5 . . D5 G5 . B5 . | C6 . . . G5 . . . |
+                A5 . . E5 A5 . C6 . | C6 . A5 . F5 . A5 . | B5 . G5 . D5 . G5 . | C6 . . . C5 . . .`),
+    style: { drums: { kick: 'x...x...', snare: '..x...xx', tom: 'x.......', roll: true }, bass: 'walk', pad: .02,
+             lead: { wave: 'square', vol: .032, oct: 0, double: 'sawtooth', dvol: .014 } } }
 };
 const Music = {
   track: null, step: 0, next: 0, timer: null, duck: false,
@@ -518,6 +578,25 @@ const Music = {
       mnote(ch[[0, 1, 2, 1][b & 3]] + 12, t, spb * 1.6, 'triangle', .026);               // arpeggio
       if (b === 0 || b === 4) mnote(ch[0] - 12, t, spb * 3.6, 'triangle', .1);           // bass
       if (m) { mnote(m, t, spb * len * 1.2, 'sine', .07); mnote(m + 12, t, spb * .7, 'sine', .014); } // bell melody
+    } else if (tr.style) {
+      const st = tr.style, dp = st.drums || {};
+      if (st.pad && b === 0) for (const n of ch) mnote(n, t, spb * 8, 'sine', st.pad, .4);
+      for (const k of ['kick', 'snare', 'hat', 'tom', 'clap', 'shaker', 'tick']) if (dp[k] && dp[k][b] === 'x') drum(k, t);
+      if (dp.roll && bar === 7 && b === 7) drum('snare', t + spb / 2);
+      switch (st.bass) {
+        case 'drive': mnote(ch[0] - 12 + (b & 1 ? 12 : 0), t, spb * .9, 'triangle', .11); break;
+        case 'bounce': if ([0, 3, 4, 6].includes(b)) mnote((b === 6 ? ch[2] : ch[0]) - 12, t, spb * .8, 'triangle', .12); break;
+        case 'walk': if (!(b & 1)) mnote([ch[0], ch[1], ch[2], ch[0] + 12][b >> 1] - 12, t, spb * 1.8, 'triangle', .1); break;
+        case 'pluck': if (!(b & 1)) mnote(ch[0] - 12, t, spb * .5, 'triangle', .12); break;
+        case 'long': if (b === 0 || b === 4) mnote(ch[0] - 12, t, spb * 3.6, 'triangle', .1); break;
+      }
+      if (st.arp && b % st.arp.every === 0) mnote(ch[(b / st.arp.every | 0) % 3] + st.arp.oct, t, spb * st.arp.len, st.arp.wave, st.arp.vol);
+      const L = st.lead, on = L.alt ? loop % 2 === 0 : true;
+      if (m && on) {
+        const d = L.short ? spb * 1.1 : spb * len * 1.05;
+        mnote(m + L.oct, t, d, L.wave, L.vol, L.attack || .01);
+        if (L.double) mnote(m + L.oct + (L.doubleOct || 0), t, L.short ? spb * .7 : d, L.double, L.dvol, L.attack || .01);
+      } else if (!on && b === 0) mnote(ch[2] + 12, t, spb * 7, 'sine', .045, .2); // calmer counter-line on alternate loops
     } else {
       if (b === 0 || b === 4) drum('kick', t);
       if (b === 2 || b === 6) drum('snare', t);
@@ -2701,7 +2780,9 @@ function frame(now) {
     if ($('custom').classList.contains('show')) drawCustomPreview();
     syncTouch();
     // battle music while flying (it keeps going through the "bows!" moment), calm theme everywhere else
-    Music.want(mode === 'battle' && G && !(G.over && G.over.shown) ? 'battle' : 'menu', paused);
+    const tune = !(mode === 'battle' && G && !(G.over && G.over.shown)) ? 'menu'
+      : G.queen ? 'arena_castle' : TRACKS['arena_' + G.theme] ? 'arena_' + G.theme : 'battle';
+    Music.want(tune, paused);
     $('toggles').classList.toggle('hide', mode === 'battle' && !paused && !(G && G.over && G.over.shown));
     $('toggles').classList.toggle('low', mode === 'battle');
   } catch (err) { console.error(err); }

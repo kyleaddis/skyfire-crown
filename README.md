@@ -36,4 +36,6 @@ You face four rivals, then Queen Solenne: a crowned Super version of a random cl
 
 **Customize your dragon:** pick a dragon, then tap ✨ Customize to choose body and wing colors, horns, a pattern and an accessory. Looks are saved on your device for each clan.
 
+**Music:** every arena has its own battle tune (calypso steel drums at Coral Coast, a music box under the stars, tribal drums at Ember Peaks...) and the Queen's castle gets a royal fanfare.
+
 The whole game is one file, `index.html`, with no build step. Music and sound are generated in the browser.
