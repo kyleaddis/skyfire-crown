@@ -32,4 +32,8 @@ Grab Sun Gems, Charge Crystals, and the gifts that cheering fans toss into the a
 
 You face four rivals, then Queen Solenne: a crowned Super version of a random clan you haven't met yet, fought at her clan's castle (Ember Keep, Coral Palace, Thunder Citadel, Starfall Spire, Greenwood Hall, Sunflower Palace, Lantern Keep or Blossom Palace).
 
+**Arena events:** every arena has its own surprise: Lava Geyser, Sky Whale, Big Gust, Wishing Stars, Bouncy Mushrooms, Sunbeam, Lanterns Out and Petal Whirlwind.
+
+**Customize your dragon:** pick a dragon, then tap ✨ Customize to choose body and wing colors, horns, a pattern and an accessory. Looks are saved on your device for each clan.
+
 The whole game is one file, `index.html`, with no build step. Music and sound are generated in the browser.

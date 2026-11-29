@@ -63,6 +63,18 @@ button:disabled{filter:grayscale(1);opacity:.5;cursor:default;transform:none}
 .card{background:var(--panel);border:3px solid rgba(255,255,255,.12);border-radius:18px;padding:4px 8px 8px;cursor:pointer;transition:transform .12s,border-color .12s}
 @media (hover:hover){.card:hover{transform:translateY(-4px)}}
 .card.sel{border-color:var(--gold);box-shadow:0 0 24px rgba(255,209,102,.5)}
+.card{position:relative}
+.card .cust{display:none;position:absolute;top:6px;right:6px;font-size:12.5px;padding:6px 10px;box-shadow:0 3px 0 #a8620f}
+.card.sel .cust{display:block}
+/* customizer */
+.cu-row{display:flex;align-items:center;gap:10px;margin:7px 0}
+.cu-label{width:62px;flex:none;font-weight:700;color:var(--gold);font-size:16px}
+.swatches,.chips{display:flex;flex-wrap:wrap;gap:5px}
+.swatches{flex-wrap:nowrap}
+button.swatch{width:30px;height:30px;padding:0;border-radius:50%;border:3px solid rgba(255,255,255,.35);box-shadow:none;font-size:14px;color:#3b1d00}
+button.swatch.sel{border-color:#fff;box-shadow:0 0 0 3px var(--gold)}
+button.chip{font-size:14.5px;padding:7px 13px;background:rgba(255,255,255,.12);color:#fff;box-shadow:none;border:2px solid rgba(255,255,255,.2)}
+button.chip.sel{background:linear-gradient(#ffe08a,#f4a62a);color:#3b1d00;border-color:#fff3d1}
 .card canvas{width:150px;height:92px;display:block;margin:0 auto}
 .card h3{margin:0;font-size:19px}
 .card .el{font-size:12.5px;color:var(--muted);margin-bottom:2px}
@@ -148,6 +160,26 @@ button.icon.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;h
       <p class="muted"><b style="color:#9be87a">Sky islands</b> drift through the arena. Breath can't go through them, so hide behind one to dodge!</p>
       <p class="muted" style="font-size:15px"><b style="color:#fff">Cheering fans</b> from every clan fly past and toss gifts into the battle. Grab them before your rival does!</p>
       <div class="row"><button id="btnHowBack">Got it!</button><button id="btnPowers" class="alt">★ See all the gifts</button></div>
+    </div>
+  </div>
+
+  <div id="custom" class="screen dim">
+    <div class="panel" style="max-width:940px;display:flex;gap:12px;align-items:center;text-align:left;padding:16px 22px">
+      <div style="text-align:center">
+        <canvas id="cuPreview" width="560" height="600" style="width:250px;height:268px"></canvas>
+        <div id="cuTitle" class="muted"></div>
+      </div>
+      <div>
+        <h2 style="margin-bottom:4px">Customize Your Dragon</h2>
+        <div class="cu-row"><div class="cu-label">Body</div><div id="cuBody" class="swatches"></div></div>
+        <div class="cu-row"><div class="cu-label">Wings</div><div id="cuWing" class="swatches"></div></div>
+        <div class="cu-row"><div class="cu-label">Horns</div><div id="cuHorns" class="chips"></div></div>
+        <div class="cu-row"><div class="cu-label">Pattern</div><div id="cuPattern" class="chips"></div></div>
+        <div class="cu-row"><div class="cu-label">Extra</div><div id="cuAcc" class="chips"></div></div>
+        <div class="row" style="justify-content:flex-start;margin-top:10px">
+          <button id="cuDone" class="big">Done!</button><button id="cuRandom" class="alt">🎲 Surprise me!</button><button id="cuReset" class="alt">Clan look</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -508,6 +540,10 @@ const SFX = {
   gem:   () => [880, 1175, 1568].forEach((f, i) => tone(f, .14, 'sine', .06, 0, i * .05)),
   toss:  () => tone(400, .3, 'sine', .05, 500),
   thud:  () => tone(150, .12, 'sine', .06, -70),
+  event: () => [392, 523, 659, 784].forEach((f, i) => tone(f, .18, 'triangle', .05, 0, i * .08)),
+  geyser: () => { tone(90, .6, 'sawtooth', .04, 200); tone(300, .4, 'sine', .04, 400, .05); },
+  boing: () => tone(220, .25, 'sine', .07, 500),
+  twinkle: () => [1568, 2093].forEach((f, i) => tone(f, .12, 'sine', .04, 0, i * .05)),
   gift:  () => [659, 880, 1046, 1318, 1760].forEach((f, i) => tone(f, .12, 'triangle', .05, 0, i * .045)),
   charge: () => { tone(300, .35, 'sawtooth', .04, 900); [784, 988, 1318, 1568].forEach((f, i) => tone(f, .12, 'square', .03, 0, .15 + i * .05)); },
   count: () => tone(660, .12, 'square', .03),
@@ -903,6 +939,12 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
     g.globalAlpha *= .6; g.beginPath();
     g.moveTo(5, -8); g.lineTo(-4, -46); g.moveTo(3, -8); g.lineTo(-16, -30); g.moveTo(1, -7); g.lineTo(-26, -17); g.stroke();
     if (c.crest === 'feather') { g.fillStyle = '#fff'; for (const [fx, fy] of [[-4, -46], [-16, -30], [-26, -17]]) { g.beginPath(); g.ellipse(fx, fy, 5, 2.4, .6, 0, TAU); g.fill(); } }
+    if (c.pattern === 'spots' || c.pattern === 'stars') { // custom wing pattern
+      g.globalAlpha = (o.alpha == null ? 1 : o.alpha) * .85; g.fillStyle = c.pat;
+      for (const [px, py, pr] of [[-3, -30, 3.2], [-12, -21, 2.6], [1, -18, 2.2]]) {
+        if (c.pattern === 'spots') { g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill(); } else { star(g, px, py, pr * 1.5, 5, .45, 0); g.fill(); }
+      }
+    }
     g.restore();
   }
 
@@ -912,6 +954,13 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
   // body
   g.fillStyle = c.color; g.strokeStyle = c.dark; g.lineWidth = 1.6;
   g.beginPath(); g.ellipse(0, 0, 19, 11, 0, 0, TAU); g.fill(); g.stroke();
+  if (c.pattern) { // custom body pattern
+    g.save(); g.beginPath(); g.ellipse(0, 0, 18, 10, 0, 0, TAU); g.clip(); g.fillStyle = c.pat; g.strokeStyle = c.pat;
+    if (c.pattern === 'spots') for (const [px, py, pr] of [[-9, 5, 3.2], [3, -6, 2.8], [10, 4, 2.4], [-4, -4, 2]]) { g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill(); }
+    if (c.pattern === 'stripes') { g.lineWidth = 2.6; for (const px of [-11, -4, 3, 10]) { g.beginPath(); g.moveTo(px - 2, -12); g.quadraticCurveTo(px + 2, 0, px - 2, 12); g.stroke(); } }
+    if (c.pattern === 'stars') for (const [px, py] of [[-8, 5], [4, -5], [10, 5]]) { star(g, px, py, 3.4, 5, .45, 0); g.fill(); }
+    g.restore();
+  }
   // back spikes / patterns
   if (c.crest === 'leaf') {
     g.fillStyle = '#8bd96a'; for (const [mx, my, mr] of [[-6, 4, 4], [4, -4, 3.5], [-12, -3, 3]]) { g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fill(); }
@@ -930,7 +979,27 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
   g.beginPath(); g.ellipse(35, 0, 7.5, 5.8, 0, 0, TAU); g.fill(); g.stroke();
   // horns
   g.fillStyle = c.horn; g.strokeStyle = c.dark; g.lineWidth = 1;
-  for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(24, 4 * sd); g.lineTo(11, 12 * sd); g.lineTo(21, 7.5 * sd); g.closePath(); g.fill(); g.stroke(); }
+  switch (c.horns) {
+    case 'curly': // ram-style curls
+      g.strokeStyle = c.horn; g.lineWidth = 3.2;
+      for (const sd of [-1, 1]) { g.beginPath(); for (let a = 0; a < 5.5; a += .25) { const q = 2 + a * 1.2; g.lineTo(18 + Math.cos(a + Math.PI) * q * .8, sd * (8 + Math.sin(a) * q * .8 + a * .6)); } g.stroke(); }
+      break;
+    case 'unicorn': { // one swirly horn pointing forward
+      g.save(); g.shadowColor = c.horn; g.shadowBlur = 6;
+      g.beginPath(); g.moveTo(25, -3); g.lineTo(48, 0); g.lineTo(25, 3); g.closePath(); g.fill(); g.restore();
+      g.strokeStyle = c.dark; g.lineWidth = 1; for (const hx of [30, 35, 40]) { g.beginPath(); g.moveTo(hx, -2.6 + (hx - 25) * .1); g.lineTo(hx + 2, 2.6 - (hx - 25) * .1); g.stroke(); }
+      break;
+    }
+    case 'antlers': // branching antlers
+      g.strokeStyle = c.horn; g.lineWidth = 2.6;
+      for (const sd of [-1, 1]) {
+        g.beginPath(); g.moveTo(22, 5 * sd); g.lineTo(10, 15 * sd); g.lineTo(2, 17 * sd); g.stroke();
+        g.beginPath(); g.moveTo(14, 12 * sd); g.lineTo(15, 20 * sd); g.moveTo(8, 15.5 * sd); g.lineTo(6, 22 * sd); g.stroke();
+      }
+      break;
+    default:
+      for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(24, 4 * sd); g.lineTo(11, 12 * sd); g.lineTo(21, 7.5 * sd); g.closePath(); g.fill(); g.stroke(); }
+  }
   // crests
   if (c.crest === 'flame') {
     const fl = 1 + Math.sin(t * 20) * .15;
@@ -965,6 +1034,37 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
   } else if (c.crest === 'flower') {
     for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + t * .5; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(21 + Math.cos(a) * 3.6, Math.sin(a) * 3.6, 3, 2, a, 0, TAU); g.fill(); }
     g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(21, 0, 2.2, 0, TAU); g.fill();
+  }
+  switch (c.acc) { // custom accessory
+    case 'scarf': {
+      g.fillStyle = '#ff4d6d'; g.strokeStyle = '#b8243f'; g.lineWidth = 1.2;
+      g.beginPath(); g.ellipse(15, 0, 3.6, 8, 0, 0, TAU); g.fill(); g.stroke();
+      g.strokeStyle = '#ff4d6d'; g.lineWidth = 4;
+      for (const sd of [-1, 1]) { const w = Math.sin(t * 8 + sd) * 4; g.beginPath(); g.moveTo(13, 3 * sd); g.quadraticCurveTo(4, 7 * sd + w, -6, 6 * sd - w); g.stroke(); }
+      g.strokeStyle = '#ffd1db'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(15, -7); g.lineTo(15, 7); g.stroke();
+      break;
+    }
+    case 'flowers':
+      for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, fx = 25 + Math.cos(a) * 10, fy = Math.sin(a) * 9.5;
+        g.fillStyle = ['#ff9ec7', '#ffffff', '#c9a7ff'][i % 3]; g.beginPath(); g.arc(fx, fy, 2.8, 0, TAU); g.fill();
+        g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(fx, fy, 1.1, 0, TAU); g.fill(); }
+      break;
+    case 'bow':
+      g.fillStyle = '#ff5fa2'; g.strokeStyle = '#c2347a'; g.lineWidth = 1;
+      g.save(); g.translate(19, -8);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(-6, -5); g.lineTo(-6, 5); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(6, -5); g.lineTo(6, 5); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#ff8cc0'; g.beginPath(); g.arc(0, 0, 2.2, 0, TAU); g.fill(); g.restore();
+      break;
+    case 'starclip':
+      g.save(); g.shadowColor = '#ffd23f'; g.shadowBlur = 6; g.fillStyle = '#ffd23f'; star(g, 21, -7, 4.5, 5, .45, t); g.fill(); g.restore();
+      break;
+    case 'shades':
+      g.fillStyle = '#1a1424';
+      for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(30, 6.2 * sd, 4.4, 4.8, 0, 0, TAU); g.fill(); }
+      g.strokeStyle = '#1a1424'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(30, -2); g.lineTo(30, 2); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.6)'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(31.5, 6.2 * sd - 1.6, 1.6, .9, .5, 0, TAU); g.fill(); }
+      break;
   }
   if (o.crown) drawCrownTop(g, 25, 0, 7);
 
@@ -1176,7 +1276,7 @@ checkOrientation();
 /* ---------------- Game state ---------------- */
 let mode = 'menu', paused = false, G = null, T = 0;
 const save = { clan: null, name: '', round: 0, opponents: [], diff: 1 };
-const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown', 'install', 'powers'];
+const screens = ['title', 'how', 'select', 'story', 'result', 'pause', 'crown', 'install', 'powers', 'custom'];
 function show(id) { for (const s of screens) $(s).classList.toggle('show', s === id); }
 
 const MINX = 34, MAXX = W - 34, MINY = 84, MAXY = H - 30;
@@ -1191,12 +1291,13 @@ function makeDragon(key, x, y, isPlayer, name) {
 function startRound() {
   const r = save.round, oppKey = save.opponents[r], L = LEVELS[r], dm = save.diff;
   const p = makeDragon(save.clan, 170, H / 2 + 20, true, save.name);
+  p.clan = lookClan(save.clan); // your customized look
   const e = makeDragon(oppKey, W - 170, H / 2 + 20, false, rivalName(r));
   e.queen = isQueenRound(r); // the Queen is a Super version of her clan: bigger, crowned and glowing
   e.maxSpirit = e.spirit = Math.round(L.spirit * dm);
   e.ai = { t: 0, strafe: Math.random() < .5 ? 1 : -1, want: 260, err: 0, fireT: 1, dodgeCd: 0,
     fire: L.fire / dm, turn: L.turn * (0.85 + 0.15 * dm), dodge: clamp(L.dodge * dm, 0, .7), spd: L.spd * (0.9 + 0.1 * dm), errMax: L.err / dm, spec: L.spec * dm };
-  G = { p, e, shots: [], gems: [], gemT: 6, chargeT: rand(10, 13), tossT: rand(5, 7), fans: [], tosses: [], cd: 3.7, lastLabel: '', over: null, shake: 0, t: 0, hintT: r === 0 ? 7 : 0 };
+  G = { p, e, shots: [], gems: [], gemT: 6, chargeT: rand(10, 13), tossT: rand(5, 7), fans: [], tosses: [], evT: rand(8, 10), ev: null, banner: null, cd: 3.7, lastLabel: '', over: null, shake: 0, t: 0, hintT: r === 0 ? 7 : 0 };
   G.theme = oppKey; // the arena looks like the rival's home
   G.queen = e.queen;
   G.islands = makeIslands(r);
@@ -1290,6 +1391,7 @@ function updateAI(e, p, dt) {
   const gem = G.gems.find(gm => {
     const gd = Math.hypot(gm.x - e.x, gm.y - e.y);
     if (gm.type === 'gift') return gd < 300;
+    if (gm.type === 'wish') return gd < 280;
     return gm.type === 'charge' ? gd < 260 && e.specCd > 2 : gd < 320 && e.spirit < e.maxSpirit * .7;
   });
   if (gem) { tx = gem.x; ty = gem.y; }
@@ -1302,6 +1404,7 @@ function updateAI(e, p, dt) {
     const ddx = tx - is.x, ddy = ty - is.y, dd = Math.hypot(ddx, ddy) || 1, need = is.R + 45;
     if (dd < need) { tx = is.x + ddx / dd * need; ty = is.y + ddy / dd * need; }
   }
+  [tx, ty] = eventAITarget(e, tx, ty);
   // an island in the way? hold your breath and fly around it
   const blocked = lineBlocked(e.x, e.y, p.x, p.y);
   if (blocked) {
@@ -1651,6 +1754,286 @@ function lineBlocked(ax, ay, bx, by) {
   return false;
 }
 
+/* ---------------- Arena events: one friendly surprise per arena (affects both dragons equally) ---------------- */
+const EVENTS = {
+  ember:   { icon: '🌋', name: 'Lava Geyser!',      tip: 'Watch for the glow! Geysers bounce dragons away.' },
+  tide:    { icon: '🐋', name: 'Sky Whale!',        tip: 'A friendly whale swims by. Hide behind it!' },
+  storm:   { icon: '💨', name: 'Big Gust!',         tip: 'The wind pushes everyone sideways!' },
+  glimmer: { icon: '🌠', name: 'Wishing Stars!',    tip: 'Catch a falling star for Spirit!' },
+  moss:    { icon: '🍄', name: 'Bouncy Mushrooms!', tip: 'Fly over a mushroom to zoom!' },
+  gold:    { icon: '☀️', name: 'Sunbeam!',          tip: 'Stand in the sunbeam to recharge!' },
+  shadow:  { icon: '🏮', name: 'Lanterns Out!',     tip: 'It gets dark, but dragons still glow.' },
+  blossom: { icon: '🌸', name: 'Petal Whirlwind!',  tip: 'The whirlwind spins breath around!' }
+};
+const dimCv = document.createElement('canvas'); dimCv.width = W; dimCv.height = H;
+function openSpot(minFromDragons = 110, pad = 90) {
+  for (let i = 0; i < 30; i++) {
+    const x = rand(MINX + pad, MAXX - pad), y = rand(MINY + 60, MAXY - 50);
+    if (!insideIsland(x, y, 50) && Math.hypot(x - G.p.x, y - G.p.y) > minFromDragons && Math.hypot(x - G.e.x, y - G.e.y) > minFromDragons) return [x, y];
+  }
+  return [W / 2, H / 2];
+}
+function pushFromCircle(d, cx, cy, r) {
+  let dx = d.x - cx, dy = d.y - cy, dist = Math.hypot(dx, dy);
+  if (dist >= r) return false;
+  if (dist < .01) { dx = 0; dy = 1; dist = 1; }
+  const nx = dx / dist, ny = dy / dist;
+  d.x = clamp(cx + nx * r, MINX, MAXX); d.y = clamp(cy + ny * r, MINY, MAXY);
+  const vn = d.vx * nx + d.vy * ny; if (vn < 0) { d.vx -= vn * nx; d.vy -= vn * ny; }
+  return true;
+}
+const whaleParts = wh => [[wh.x + wh.dir * 28, wh.y, 40], [wh.x - wh.dir * 22, wh.y, 36], [wh.x - wh.dir * 62, wh.y, 22]];
+
+function startEvent() {
+  const k = G.theme, ev = { k, t: 0, dur: 9 };
+  G.banner = { ...EVENTS[k], t: 3 };
+  SFX.event();
+  switch (k) {
+    case 'ember': ev.dur = 3.4; ev.geysers = [openSpot(120), openSpot(120)].map(([x, y]) => ({ x, y, r: 52 })); break;
+    case 'tide': { const dir = Math.random() < .5 ? 1 : -1; ev.whale = { x: dir > 0 ? -140 : W + 140, y: rand(MINY + 90, MAXY - 90), dir, spout: 1 }; ev.dur = 99; break; }
+    case 'storm': ev.dur = 3.8; ev.dir = Math.random() < .5 ? 1 : -1; ev.streaks = []; break;
+    case 'glimmer': ev.dur = 4.5; ev.stars = [0, 1, 2, 3, 4].map(i => { const [x1, y1] = openSpot(0, 70); return { x1, y1, x0: x1 - 260, y0: y1 - 330, delay: .35 + i * .5, t: 0, landed: false }; }); break;
+    case 'moss': ev.dur = 9; ev.pads = [openSpot(70), openSpot(70), openSpot(70)].map(([x, y]) => ({ x, y, r: 30, squish: 0, cd: { p: 0, e: 0 }, grow: 0 })); break;
+    case 'gold': { const [x, y] = openSpot(0); ev.beam = { x, y, tx: x, ty: y, r: 85 }; ev.dur = 9; break; }
+    case 'shadow': ev.dur = 7; break;
+    case 'blossom': { const dir = Math.random() < .5 ? 1 : -1; ev.wind = { x: dir > 0 ? -60 : W + 60, y: rand(MINY + 80, MAXY - 80), dir, r: 62, ph: rand(0, 6) }; ev.dur = 99; break; }
+  }
+  G.ev = ev;
+}
+function endEvent() { G.ev = null; G.evT = rand(13, 17); }
+
+function updateEvent(dt, active) {
+  if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
+  if (G.over) { G.ev = null; return; }
+  if (!G.ev) { if (active) { G.evT -= dt; if (G.evT <= 0) startEvent(); } return; }
+  const ev = G.ev, dragons = [G.p, G.e];
+  ev.t += dt;
+  switch (ev.k) {
+    case 'ember': {
+      const erupting = ev.t > 1.6;
+      for (const gy of ev.geysers) {
+        if (!erupting) { if (Math.random() < .3) P.push({ x: gy.x + rand(-gy.r, gy.r) * .7, y: gy.y + rand(-gy.r, gy.r) * .7, vx: 0, vy: -20, life: .4, max: .4, color: '#ff8a3c', size: 2, type: 'dot', rot: 0, vr: 0, g: 0 }); continue; }
+        if (!gy.boomed) { gy.boomed = true; ring(gy.x, gy.y, '#ffb347', 90); SFX.geyser(); }
+        for (let i = 0; i < 3; i++) { const a = rand(0, TAU), sp = rand(80, 260); P.push({ x: gy.x, y: gy.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: .6, max: .6, color: pick(['#ff7a2f', '#ffd166', '#ff5a1f']), size: rand(2, 4), type: 'dot', rot: 0, vr: 0, g: 0 }); }
+        for (const d of dragons) {
+          const dx = d.x - gy.x, dy = d.y - gy.y, dist = Math.hypot(dx, dy) || 1;
+          if (dist < gy.r + d.r * .6) { // a whoosh of warm air bounces you away (no Spirit lost)
+            d.x = gy.x + dx / dist * (gy.r + d.r * .6); d.y = gy.y + dy / dist * (gy.r + d.r * .6);
+            d.vx = dx / dist * 380; d.vy = dy / dist * 380; d.dashT = .2;
+            if (!(d.whoaT > 0)) { floatText(d.x, d.y - 40, 'Whoa!', '#ffb347', 20); d.whoaT = 1; }
+          }
+        }
+      }
+      for (const d of dragons) d.whoaT = Math.max(0, (d.whoaT || 0) - dt);
+      break;
+    }
+    case 'tide': {
+      const wh = ev.whale; wh.x += wh.dir * 85 * dt; wh.spout -= dt;
+      if (wh.spout <= 0) { wh.spout = rand(1.2, 2); for (let i = 0; i < 14; i++) { const a = rand(0, TAU), sp = rand(30, 110); P.push({ x: wh.x + wh.dir * 20, y: wh.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .7, max: .7, color: pick(['#ffffff', '#bff4ff']), size: rand(2, 3.5), type: 'dot', rot: 0, vr: 0, g: 0 }); } }
+      for (const d of dragons) for (const [cx, cy, r] of whaleParts(wh)) pushFromCircle(d, cx, cy, r + d.r * .6);
+      if ((wh.dir > 0 && wh.x > W + 160) || (wh.dir < 0 && wh.x < -160)) endEvent();
+      break;
+    }
+    case 'storm': {
+      const ramp = Math.min(1, ev.t * 2, (ev.dur - ev.t) * 2), push = ev.dir * 520 * ramp * dt;
+      for (const d of dragons) d.vx += push;
+      for (const s of G.shots) s.vx += ev.dir * 380 * ramp * dt;
+      if (Math.random() < .9) ev.streaks.push({ x: ev.dir > 0 ? -120 : W + 120, y: rand(MINY, H), len: rand(60, 160), sp: rand(700, 1000) });
+      for (const st of ev.streaks) st.x += ev.dir * st.sp * dt;
+      ev.streaks = ev.streaks.filter(st => st.x > -200 && st.x < W + 200);
+      break;
+    }
+    case 'glimmer':
+      for (const st of ev.stars) {
+        if (ev.t < st.delay || st.landed) continue;
+        st.t = Math.min(1, (ev.t - st.delay) / .9);
+        if (st.t >= 1) {
+          st.landed = true; G.gems.push({ x: st.x1, y: st.y1, t: 0, type: 'wish' });
+          burst(st.x1, st.y1, '#fff6c8', 14, 140, 'star', 3); SFX.twinkle();
+        }
+      }
+      break;
+    case 'moss':
+      for (const pad of ev.pads) {
+        pad.grow = Math.min(1, pad.grow + dt * 3); pad.squish = Math.max(0, pad.squish - dt * 4);
+        for (const d of dragons) {
+          const id = d.isPlayer ? 'p' : 'e'; pad.cd[id] = Math.max(0, pad.cd[id] - dt);
+          if (pad.cd[id] <= 0 && Math.hypot(d.x - pad.x, d.y - pad.y) < pad.r + d.r * .5) {
+            const sp0 = Math.hypot(d.vx, d.vy), a = sp0 > 30 ? Math.atan2(d.vy, d.vx) : d.ang, sp = Math.min(650, speedOf(d) * 2.1);
+            d.vx = Math.cos(a) * sp; d.vy = Math.sin(a) * sp; d.dashT = .3; d.boost = Math.max(d.boost, 1);
+            pad.cd[id] = 1.2; pad.squish = 1; floatText(pad.x, pad.y - 36, 'Boing!', '#ff8a8a', 20); SFX.boing();
+          }
+        }
+      }
+      break;
+    case 'gold': {
+      const b = ev.beam;
+      if (Math.hypot(b.tx - b.x, b.ty - b.y) < 10) { [b.tx, b.ty] = openSpot(0); }
+      const a = Math.atan2(b.ty - b.y, b.tx - b.x); b.x += Math.cos(a) * 45 * dt; b.y += Math.sin(a) * 45 * dt;
+      for (const d of dragons) {
+        if (Math.hypot(d.x - b.x, d.y - b.y) < b.r && !d.bow) {
+          d.spirit = Math.min(d.maxSpirit, d.spirit + 5 * dt); d.specCd = Math.max(0, d.specCd - dt * .8);
+          if (Math.random() < .3) P.push({ x: d.x + rand(-20, 20), y: d.y + rand(-10, 10), vx: 0, vy: -50, life: .6, max: .6, color: '#fff3b0', size: 2.5, type: 'star', rot: 0, vr: 3, g: 0 });
+        }
+      }
+      break;
+    }
+    case 'blossom': {
+      const w = ev.wind; w.ph += dt; w.x += w.dir * 75 * dt; w.y += Math.sin(w.ph * 1.3) * 60 * dt; w.y = clamp(w.y, MINY + 60, MAXY - 60);
+      for (const d of dragons) {
+        const dx = d.x - w.x, dy = d.y - w.y, dist = Math.hypot(dx, dy) || 1;
+        if (dist < w.r + 20) { d.vx += (-dy / dist) * 320 * dt; d.vy += (dx / dist) * 320 * dt; }
+      }
+      for (const s of G.shots) if (Math.hypot(s.x - w.x, s.y - w.y) < w.r) {
+        const a = Math.atan2(s.vy, s.vx) + 3.2 * dt, sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp;
+      }
+      if (Math.random() < .6) P.push({ x: w.x + rand(-w.r, w.r) * .8, y: w.y + rand(-w.r, w.r) * .8, vx: rand(-40, 40), vy: rand(-40, 40), life: .6, max: .6, color: pick(['#ffc2dc', '#ff9ec7', '#ffffff']), size: 2.5, type: 'dot', rot: 0, vr: 0, g: 0 });
+      if ((w.dir > 0 && w.x > W + 80) || (w.dir < 0 && w.x < -80)) endEvent();
+      break;
+    }
+  }
+  if (ev.t >= ev.dur && G.ev === ev) endEvent();
+}
+// breath that hits an event obstacle (an erupting geyser or the whale) stops there
+function eventBlocksShot(s) {
+  const ev = G.ev; if (!ev) return false;
+  if (ev.k === 'ember' && ev.t > 1.6) return ev.geysers.some(gy => Math.hypot(s.x - gy.x, s.y - gy.y) < gy.r);
+  if (ev.k === 'tide') return whaleParts(ev.whale).some(([cx, cy, r]) => Math.hypot(s.x - cx, s.y - cy) < r);
+  return false;
+}
+// rivals keep clear of geysers and the whirlwind, and like to bask in the sunbeam when they need Spirit
+function eventAITarget(e, tx, ty) {
+  const ev = G.ev; if (!ev) return [tx, ty];
+  const avoid = (cx, cy, r) => { const dx = tx - cx, dy = ty - cy, dd = Math.hypot(dx, dy) || 1; if (dd < r) { tx = cx + dx / dd * r; ty = cy + dy / dd * r; } };
+  if (ev.k === 'ember') for (const gy of ev.geysers) { avoid(gy.x, gy.y, gy.r + 50); if (Math.hypot(e.x - gy.x, e.y - gy.y) < gy.r + 40) { tx = e.x + (e.x - gy.x); ty = e.y + (e.y - gy.y); } }
+  if (ev.k === 'blossom') avoid(ev.wind.x, ev.wind.y, ev.wind.r + 50);
+  if (ev.k === 'gold' && e.spirit < e.maxSpirit * .85) { tx = ev.beam.x; ty = ev.beam.y; }
+  return [clamp(tx, MINX + 40, MAXX - 40), clamp(ty, MINY + 30, MAXY - 30)];
+}
+
+function drawWhale(g, wh) {
+  g.save(); g.translate(wh.x, wh.y);
+  g.fillStyle = 'rgba(10,40,70,.22)'; g.beginPath(); g.ellipse(18, 34, 95, 40, 0, 0, TAU); g.fill();
+  g.scale(wh.dir, 1);
+  const sway = Math.sin(T * 3) * .25;
+  // tail flukes
+  g.save(); g.translate(-78, 0); g.rotate(sway); g.fillStyle = '#4f86c9';
+  g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-20, -34, -36, -30); g.quadraticCurveTo(-22, -8, -12, 0); g.quadraticCurveTo(-22, 8, -36, 30); g.quadraticCurveTo(-20, 34, 0, 0); g.fill(); g.restore();
+  // fins
+  g.fillStyle = '#4f86c9';
+  for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(10, sd * 40, 26, 9, sd * .5, 0, TAU); g.fill(); }
+  // body
+  const bg2 = g.createLinearGradient(0, -40, 0, 40); bg2.addColorStop(0, '#7fb2ec'); bg2.addColorStop(1, '#4a7fc4');
+  g.fillStyle = bg2; g.beginPath(); g.ellipse(0, 0, 88, 42, 0, 0, TAU); g.fill();
+  g.strokeStyle = '#3a68a8'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.25)'; for (const [x, y, r] of [[-30, -14, 7], [-10, 16, 5], [20, -20, 6], [-50, 10, 4]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+  // happy face
+  for (const sd of [-1, 1]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(58, sd * 22, 6, 0, TAU); g.fill(); g.fillStyle = '#1a2a40'; g.beginPath(); g.arc(60, sd * 22, 3.4, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(61, sd * 21, 1.2, 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(255,150,180,.6)'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(66, sd * 30, 5, 3, 0, 0, TAU); g.fill(); }
+  g.fillStyle = '#2f5a90'; g.beginPath(); g.ellipse(22, 0, 5, 3, 0, 0, TAU); g.fill(); // blowhole
+  g.restore();
+}
+// drawn under the dragons (on the arena floor / at flying height)
+function drawEventUnder(g) {
+  const ev = G.ev; if (!ev) return;
+  switch (ev.k) {
+    case 'ember':
+      for (const gy of ev.geysers) {
+        if (ev.t < 1.6) { // warning glow
+          const p = .5 + .5 * Math.sin(ev.t * 14);
+          const wg = g.createRadialGradient(gy.x, gy.y, 4, gy.x, gy.y, gy.r);
+          wg.addColorStop(0, `rgba(255,170,60,${.35 + p * .3})`); wg.addColorStop(1, 'rgba(255,90,30,0)');
+          g.fillStyle = wg; g.beginPath(); g.arc(gy.x, gy.y, gy.r, 0, TAU); g.fill();
+          g.strokeStyle = `rgba(255,190,90,${.5 + p * .4})`; g.lineWidth = 3; g.setLineDash([8, 8]); g.beginPath(); g.arc(gy.x, gy.y, gy.r, 0, TAU); g.stroke(); g.setLineDash([]);
+        } else { // eruption column (seen from above)
+          const f = 1 + Math.sin(T * 30) * .06;
+          const eg = g.createRadialGradient(gy.x, gy.y, 2, gy.x, gy.y, gy.r * f);
+          eg.addColorStop(0, '#fffbe0'); eg.addColorStop(.35, '#ffd166'); eg.addColorStop(.7, '#ff7a2f'); eg.addColorStop(1, 'rgba(255,90,30,0)');
+          g.fillStyle = eg; g.beginPath(); g.arc(gy.x, gy.y, gy.r * f, 0, TAU); g.fill();
+        }
+      }
+      break;
+    case 'tide': drawWhale(g, ev.whale); break;
+    case 'glimmer':
+      for (const st of ev.stars) if (!st.landed && ev.t > st.delay - .4) { // twinkle where a star will land
+        g.strokeStyle = `rgba(255,246,200,${.4 + .4 * Math.sin(T * 12)})`; g.lineWidth = 2; g.beginPath(); g.arc(st.x1, st.y1, 16, 0, TAU); g.stroke();
+      }
+      break;
+    case 'moss':
+      for (const pad of ev.pads) {
+        const sq = 1 - pad.squish * .25, r = pad.r * pad.grow;
+        g.fillStyle = 'rgba(20,60,20,.3)'; g.beginPath(); g.ellipse(pad.x + 6, pad.y + 10, r, r * .8, 0, 0, TAU); g.fill();
+        g.save(); g.translate(pad.x, pad.y); g.scale(1 / sq, sq);
+        g.fillStyle = '#e8443a'; g.strokeStyle = '#9a2420'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = '#fff4e6'; for (const [x, y, rr] of [[-.4, -.3, .2], [.35, -.35, .16], [.05, .35, .22], [-.45, .35, .12], [.45, .25, .13]]) { g.beginPath(); g.arc(x * r, y * r, rr * r, 0, TAU); g.fill(); }
+        g.restore();
+      }
+      break;
+    case 'gold': {
+      const b = ev.beam, fade = Math.min(1, ev.t * 2, (ev.dur - ev.t) * 2);
+      const bg3 = g.createRadialGradient(b.x, b.y, 5, b.x, b.y, b.r);
+      bg3.addColorStop(0, `rgba(255,250,200,${.55 * fade})`); bg3.addColorStop(.7, `rgba(255,220,120,${.3 * fade})`); bg3.addColorStop(1, 'rgba(255,220,120,0)');
+      g.fillStyle = bg3; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill();
+      g.strokeStyle = `rgba(255,240,170,${.6 * fade})`; g.lineWidth = 2; g.setLineDash([6, 10]); g.lineDashOffset = -T * 30;
+      g.beginPath(); g.arc(b.x, b.y, b.r - 6, 0, TAU); g.stroke(); g.setLineDash([]);
+      break;
+    }
+  }
+}
+// drawn over everything in the arena (before the HUD)
+function drawEventOver(g) {
+  const ev = G.ev; if (!ev) return;
+  switch (ev.k) {
+    case 'storm':
+      g.strokeStyle = 'rgba(235,245,255,.35)'; g.lineWidth = 2.5;
+      for (const st of ev.streaks) { g.beginPath(); g.moveTo(st.x, st.y); g.lineTo(st.x - ev.dir * st.len, st.y + Math.sin(st.x * .02) * 4); g.stroke(); }
+      break;
+    case 'glimmer':
+      for (const st of ev.stars) {
+        if (st.landed || ev.t < st.delay) continue;
+        const x = st.x0 + (st.x1 - st.x0) * st.t, y = st.y0 + (st.y1 - st.y0) * st.t;
+        const tg = g.createLinearGradient(x - 90, y - 115, x, y); tg.addColorStop(0, 'rgba(255,246,200,0)'); tg.addColorStop(1, 'rgba(255,246,200,.9)');
+        g.strokeStyle = tg; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 90, y - 115); g.lineTo(x, y); g.stroke();
+        g.fillStyle = '#fffbe6'; star(g, x, y, 9, 5, .45, T * 6); g.fill();
+      }
+      break;
+    case 'blossom': {
+      const w = ev.wind;
+      g.save(); g.translate(w.x, w.y);
+      for (let i = 0; i < 4; i++) {
+        g.rotate(T * 3 + i * .4); g.strokeStyle = `rgba(255,190,220,${.35 - i * .06})`; g.lineWidth = 4 - i * .6;
+        g.beginPath(); for (let a = 0; a < 8; a += .2) { const q = a / 8 * w.r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.stroke();
+      }
+      for (let i = 0; i < 10; i++) { const a = T * 4 + i * TAU / 10, q = w.r * (.4 + (i % 3) * .2); g.fillStyle = i % 2 ? '#ff9ec7' : '#ffffff'; g.beginPath(); g.ellipse(Math.cos(a) * q, Math.sin(a) * q, 4, 2.2, a, 0, TAU); g.fill(); }
+      g.restore();
+      break;
+    }
+    case 'shadow': { // dim the arena; dragons, breath, gems and lanterns still glow through
+      const fade = Math.min(1, ev.t * 1.5, (ev.dur - ev.t) * 1.5), dg = dimCv.getContext('2d');
+      dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, W, H);
+      dg.fillStyle = `rgba(6,6,20,${.6 * fade})`; dg.fillRect(0, 0, W, H);
+      dg.globalCompositeOperation = 'destination-out';
+      const hole = (x, y, r) => { const hg = dg.createRadialGradient(x, y, r * .3, x, y, r); hg.addColorStop(0, 'rgba(0,0,0,1)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = hg; dg.beginPath(); dg.arc(x, y, r, 0, TAU); dg.fill(); };
+      for (const d of [G.p, G.e]) hole(d.x, d.y, 110);
+      for (const s of G.shots) hole(s.x, s.y, 34);
+      for (const gm of G.gems) hole(gm.x, gm.y, 50);
+      for (const a of AMB) if (a.k === 'lantern') hole(a.x, a.y, a.s * 4);
+      g.drawImage(dimCv, 0, 0, W, H);
+      break;
+    }
+  }
+}
+function drawBanner(g) {
+  const b = G.banner; if (!b) return;
+  const a = Math.min(1, b.t * 2, (3 - b.t) * 4);
+  g.save(); g.globalAlpha = clamp(a, 0, 1); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(18,10,45,.78)'; rr(g, W / 2 - 220, 92, 440, 62, 20); g.fill();
+  g.strokeStyle = 'rgba(255,209,102,.6)'; g.lineWidth = 2; g.stroke();
+  g.font = '700 26px Fredoka, sans-serif'; g.fillStyle = '#ffd166'; g.fillText(`${b.icon} ${b.name}`, W / 2, 114);
+  g.font = '500 14px Fredoka, sans-serif'; g.fillStyle = '#fff'; g.fillText(b.tip, W / 2, 139);
+  g.restore();
+}
+
 /* ---- cheering spectators who toss clan gifts ---- */
 function updateFans(dt, active) {
   if (active) {
@@ -1740,6 +2123,7 @@ function update(dt) {
       if (rate) { const na = ca + clamp(dd, -rate * dt, rate * dt), sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; }
     }
     s.x += s.vx * dt; s.y += s.vy * dt;
+    if (eventBlocksShot(s)) { s.dead = true; burst(s.x, s.y, s.color, 8, 110, 'dot', 3); continue; }
     if (insideIsland(s.x, s.y, -6)) { // breath splashes harmlessly against the island
       s.dead = true;
       burst(s.x, s.y, s.color, 8, 110, 'dot', 3); burst(s.x, s.y, '#9be87a', 4, 80, 'dot', 2);
@@ -1773,12 +2157,17 @@ function update(dt) {
     G.chargeT -= dt; if (G.chargeT <= 0 && !G.gems.some(g => g.type === 'charge')) { spawnGem('charge'); G.chargeT = rand(12, 16); }
   }
   updateFans(dt, active);
+  updateEvent(dt, active);
   for (const gm of G.gems) {
-    gm.t += dt; if (gm.t > 10) gm.dead = true;
+    gm.t += dt; if (gm.t > (gm.type === 'wish' ? 7 : 10)) gm.dead = true;
     for (const d of [p, e]) {
       if (!gm.dead && !d.bow && !G.over && Math.hypot(d.x - gm.x, d.y - gm.y) < d.r + 18) {
         gm.dead = true;
         if (gm.type === 'gift') applyGift(d, gm.key);
+        else if (gm.type === 'wish') {
+          d.spirit = Math.min(d.maxSpirit, d.spirit + 10); d.specCd = Math.max(0, d.specCd - 1.5);
+          burst(gm.x, gm.y, '#fff6c8', 16, 160, 'star', 3); floatText(gm.x, gm.y - 30, 'Wish!', '#fff6c8', 20); SFX.gem();
+        }
         else if (gm.type === 'charge') {
           d.specCd = 0; d.surge = 6;
           burst(gm.x, gm.y, '#7ce8ff', 24, 200, 'star', 3); ring(gm.x, gm.y, '#b39dff', 70); ring(d.x, d.y, '#7ce8ff', 90);
@@ -1907,6 +2296,12 @@ function drawGiftIcon(g, key, s, t) {
 function drawGem(g, gm) {
   const pulse = 1 + Math.sin(gm.t * 6) * .12, fade = gm.t > 8 ? (Math.sin(gm.t * 20) > 0 ? 1 : .3) : 1;
   g.save(); g.translate(gm.x, gm.y + Math.sin(gm.t * 3) * 4); g.globalAlpha = fade;
+  if (gm.type === 'wish') {
+    const wg = g.createRadialGradient(0, 0, 2, 0, 0, 26); wg.addColorStop(0, 'rgba(255,246,200,.8)'); wg.addColorStop(1, 'rgba(255,246,200,0)');
+    g.fillStyle = wg; g.beginPath(); g.arc(0, 0, 26, 0, TAU); g.fill();
+    g.fillStyle = '#fffbe6'; g.strokeStyle = '#ffd166'; g.lineWidth = 2; star(g, 0, 0, 12 * pulse, 5, .45, gm.t * 2); g.fill(); g.stroke();
+    g.restore(); return;
+  }
   if (gm.type === 'gift') {
     const col = GIFTS[gm.key].color;
     const gr = g.createRadialGradient(0, 0, 2, 0, 0, 40); gr.addColorStop(0, col + 'cc'); gr.addColorStop(1, col + '00');
@@ -1996,6 +2391,7 @@ function drawBattle(dt) {
     g.fillStyle = 'rgba(15,5,35,.22)'; g.beginPath(); g.ellipse(is.x + 18, is.y + 34, is.R * 1.05, is.R * .95, 0, 0, TAU); g.fill();
   }
   for (const is of G.islands) { const S = is.art.size; g.drawImage(is.art.canvas, is.x - S / 2, is.y - S / 2 + Math.sin(is.t * 1.2) * 2, S, S); }
+  drawEventUnder(g);
   for (const gm of G.gems) drawGem(g, gm);
   for (const d of [G.e, G.p]) {
     const bowing = d.bow, bt = G.over ? G.over.t : 0;
@@ -2031,6 +2427,7 @@ function drawBattle(dt) {
   }
   drawFx(g);
   { const th = THEMES[G.theme]; drawClouds(g, dt, true, th.cloud, th.cloudBoost || 1); }
+  drawEventOver(g);
   // cheering spectators fly along the edge of the arena
   for (const f of G.fans) {
     drawDragon(g, CLANS[f.key], f.x, f.y, f.dir > 0 ? 0 : Math.PI, .6, f.t * 1.3, { fast: true });
@@ -2039,6 +2436,7 @@ function drawBattle(dt) {
 
   drawBar(g, 14, 12, G.p, false);
   drawBar(g, W - 324, 12, G.e, true);
+  drawBanner(g);
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   g.font = '700 15px Fredoka, sans-serif'; g.fillStyle = '#fff3d1';
   g.fillText(`Trial ${save.round + 1} of 5`, W / 2, 30);
@@ -2106,11 +2504,72 @@ function drawCrown(dt) {
   for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(-40, -520); g.lineTo(40, -520); g.closePath(); g.fill(); }
   g.restore();
   for (const cd of crownDragons) drawDragon(g, CLANS[cd.key], cd.x, cd.y, cd.ang + Math.sin(T * 2 + cd.x) * .06, .8, T * .5 + cd.x, { shadow: true });
-  drawDragon(g, CLANS[save.clan], W / 2, 250 + Math.sin(T * 1.5) * 6, -Math.PI / 2, 2.6, T, { shadow: true, crown: true });
+  drawDragon(g, lookClan(save.clan), W / 2, 250 + Math.sin(T * 1.5) * 6, -Math.PI / 2, 2.6, T, { shadow: true, crown: true });
   if (Math.random() < .5) P.push({ x: rand(0, W), y: -10, vx: rand(-30, 30), vy: rand(60, 120), life: 4, max: 4, color: pick(['#ffd166', '#ff8c42', '#7ce8ff', '#ff5d8f', '#b6f26b', '#c9a7ff']), size: 4, type: 'confetti', rot: rand(0, 6), vr: rand(-6, 6), g: 30 });
   drawFx(g);
   drawClouds(g, dt, true);
 }
+
+/* ---------------- Dragon customizer (looks are saved per clan on this device) ---------------- */
+const COLORS = ['clan', '#e8573a', '#ff9a3c', '#ffd23f', '#7ed957', '#2e9e5b', '#2b8fd6', '#7cf0e0', '#8b5cf6', '#ff9ec7', '#ffffff', '#9aa4bd', '#2b2838'];
+const HORNS = [['classic', 'Classic'], ['curly', 'Curly'], ['unicorn', 'Unicorn'], ['antlers', 'Antlers']];
+const PATTERNS = [['', 'None'], ['spots', 'Spots'], ['stripes', 'Stripes'], ['stars', 'Stars']];
+const ACCS = [['', 'None'], ['scarf', 'Scarf'], ['flowers', 'Flower crown'], ['bow', 'Bow'], ['starclip', 'Star clip'], ['shades', 'Sunglasses']];
+const defaultLook = () => ({ body: 'clan', wing: 'clan', horns: 'classic', pattern: '', acc: '' });
+let LOOKS = {};
+try { LOOKS = JSON.parse(localStorage.getItem('skyfire-looks') || '{}') || {}; } catch (e) {}
+function saveLooks() { try { localStorage.setItem('skyfire-looks', JSON.stringify(LOOKS)); } catch (e) {} }
+const lookFor = k => ({ ...defaultLook(), ...(LOOKS[k] || {}) });
+function hexLum(h) { const n = parseInt(h.slice(1), 16); return (.299 * (n >> 16 & 255) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; }
+function mix(h, to, amt) {
+  const a = parseInt(h.slice(1), 16), b = parseInt(to.slice(1), 16);
+  return '#' + [16, 8, 0].map(sh => Math.round(((a >> sh) & 255) * (1 - amt) + ((b >> sh) & 255) * amt).toString(16).padStart(2, '0')).join('');
+}
+// a clan's look with the player's customizations applied (colors, horns, pattern, accessory)
+function lookClan(k, look = lookFor(k)) {
+  const c = { ...CLANS[k], horns: look.horns, pattern: look.pattern, acc: look.acc };
+  if (look.body !== 'clan') {
+    const lum = hexLum(look.body);
+    c.color = look.body;
+    c.dark = lum < .25 ? mix(look.body, '#ffffff', .45) : mix(look.body, '#000000', .4); // dark dragons get light outlines
+    c.nameColor = lum < .25 ? '#cfc6ff' : look.body;
+  }
+  if (look.wing !== 'clan') c.wing = look.wing;
+  c.pat = hexLum(c.color) > .55 ? mix(c.color, '#000000', .35) : mix(c.color, '#ffffff', .5);
+  return c;
+}
+let cuKey = null;
+function openCustomizer(k) { cuKey = k; buildCustomizer(); show('custom'); }
+function setLook(field, v) { SFX.click(); LOOKS[cuKey] = { ...lookFor(cuKey), [field]: v }; saveLooks(); buildCustomizer(); }
+function buildCustomizer() {
+  const look = lookFor(cuKey), base = CLANS[cuKey];
+  const swatches = (id, field) => {
+    $(id).innerHTML = COLORS.map(col => `<button class="swatch ${look[field] === col ? 'sel' : ''}" data-v="${col}"
+      style="background:${col === 'clan' ? (field === 'body' ? base.color : base.wing) : col}" aria-label="${col === 'clan' ? 'clan color' : col}">${col === 'clan' ? '★' : ''}</button>`).join('');
+    $(id).querySelectorAll('button').forEach(b => b.onclick = () => setLook(field, b.dataset.v));
+  };
+  const chips = (id, field, list) => {
+    $(id).innerHTML = list.map(([v, l]) => `<button class="chip ${look[field] === v ? 'sel' : ''}" data-v="${v}">${l}</button>`).join('');
+    $(id).querySelectorAll('button').forEach(b => b.onclick = () => setLook(field, b.dataset.v));
+  };
+  swatches('cuBody', 'body'); swatches('cuWing', 'wing');
+  chips('cuHorns', 'horns', HORNS); chips('cuPattern', 'pattern', PATTERNS); chips('cuAcc', 'acc', ACCS);
+  $('cuTitle').textContent = `${$('nameIn').value || base.hero} the ${base.name}`;
+}
+function drawCustomPreview() {
+  const c = $('cuPreview'), g = c.getContext('2d'), look = lookClan(cuKey);
+  g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 280, 300);
+  const gr = g.createRadialGradient(140, 150, 10, 140, 150, 140); gr.addColorStop(0, nameColor(look) + '55'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 280, 300);
+  drawDragon(g, look, 140, 162 + Math.sin(T * 2) * 4, -Math.PI / 2, 2.5, T, {});
+}
+$('cuDone').onclick = () => { SFX.click(); show('select'); };
+$('cuReset').onclick = () => { SFX.click(); delete LOOKS[cuKey]; saveLooks(); buildCustomizer(); };
+$('cuRandom').onclick = () => {
+  SFX.click();
+  LOOKS[cuKey] = { body: pick(COLORS), wing: pick(COLORS), horns: pick(HORNS)[0], pattern: pick(PATTERNS)[0], acc: pick(ACCS)[0] };
+  saveLooks(); buildCustomizer(); burst(W / 2, H / 2, '#ffd166', 1, 10);
+};
 
 /* ---------------- Menus ---------------- */
 function buildCards() {
@@ -2120,7 +2579,8 @@ function buildCards() {
     el.className = 'card'; el.dataset.key = k;
     el.innerHTML = `<canvas width="300" height="184"></canvas><h3 style="color:${nameColor(c)}">${c.name}</h3>
       <div class="el">${c.element} dragon • <span class="sp">★ ${c.special.name}</span></div>
-      <div class="bl">${SPECIAL_DESC[k]}</div>`;
+      <div class="bl">${SPECIAL_DESC[k]}</div><button class="cust">✨ Customize</button>`;
+    el.querySelector('.cust').addEventListener('click', ev => { ev.stopPropagation(); SFX.click(); openCustomizer(k); });
     el.addEventListener('click', () => {
       SFX.click();
       const prevHero = save.clan ? CLANS[save.clan].hero : '';
@@ -2138,7 +2598,7 @@ function drawPreviews() {
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 92);
     const gr = g.createRadialGradient(75, 46, 5, 75, 46, 62); gr.addColorStop(0, nameColor(CLANS[k]) + '55'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 150, 92);
-    drawDragon(g, CLANS[k], 75, 50 + Math.sin(T * 2) * 2, -Math.PI / 2, .8, sel ? T * 1.5 : T, {});
+    drawDragon(g, lookClan(k), 75, 50 + Math.sin(T * 2) * 2, -Math.PI / 2, .8, sel ? T * 1.5 : T, {});
   });
 }
 function drawPortrait() {
@@ -2238,6 +2698,7 @@ function frame(now) {
     else { updateFx(dt); drawMenu(dt); }
     if ($('select').classList.contains('show')) drawPreviews();
     if ($('story').classList.contains('show')) drawPortrait();
+    if ($('custom').classList.contains('show')) drawCustomPreview();
     syncTouch();
     // battle music while flying (it keeps going through the "bows!" moment), calm theme everywhere else
     Music.want(mode === 'battle' && G && !(G.over && G.over.shown) ? 'battle' : 'menu', paused);
