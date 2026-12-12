@@ -2,7 +2,7 @@
 
 A friendly dragon-duel game for ages 9–12. The Queen of Skyreach is ready to pass on her crown: pick a dragon from one of eight clans, win five Sky Trials, and become the next Dragon Queen.
 
-**Play it:** https://kyleaddis.github.io/skyfire-crown/
+**Play it:** https://kyleaddis.com/skyfire-crown/
 
 **On iPad:** open the link in Safari, tap Share → **Add to Home Screen**, then launch *Skyfire* from the Home Screen icon to play full screen.
 
