@@ -1,6 +1,6 @@
 # Skyfire Crown
 
-A friendly dragon-duel game for ages 9–12. Queen Solenne of Skyreach is ready to pass on her crown: pick a dragon from one of five clans, win five Sky Trials, and become the next Dragon Queen.
+A friendly dragon-duel game for ages 9–12. The Queen of Skyreach is ready to pass on her crown: pick a dragon from one of eight clans, win five Sky Trials, and become the next Dragon Queen.
 
 **Play it:** https://kyleaddis.github.io/skyfire-crown/
 
@@ -30,7 +30,7 @@ Grab Sun Gems, Charge Crystals, and the gifts that cheering fans toss into the a
 | Shadowmere | Shadow | Shadow Blink | Lantern Hollow |
 | Blossomtail | Flower | Petal Cyclone | Blossom Valley |
 
-You face four rivals, then Queen Solenne: a crowned Super version of a random clan you haven't met yet, fought at her clan's castle (Ember Keep, Coral Palace, Thunder Citadel, Starfall Spire, Greenwood Hall, Sunflower Palace, Lantern Keep or Blossom Palace).
+You face four rivals, then the Queen: a crowned Super version of a random clan you haven't met yet, with her own name (Queen Ignara of the Emberscales, Queen Marisol of the Tidecrests, and so on), fought at her clan's castle (Ember Keep, Coral Palace, Thunder Citadel, Starfall Spire, Greenwood Hall, Sunflower Palace, Lantern Keep or Blossom Palace).
 
 **Arena events:** every arena has its own surprise: Lava Geyser, Sky Whale, Big Gust, Wishing Stars, Bouncy Mushrooms, Sunbeam, Lanterns Out and Petal Whirlwind.
 
@@ -38,6 +38,6 @@ You face four rivals, then Queen Solenne: a crowned Super version of a random cl
 
 **Music:** every arena has its own battle tune (calypso steel drums at Coral Coast, a music box under the stars, tribal drums at Ember Peaks...) and the Queen's castle gets a royal fanfare.
 
-**Seasons:** the game dresses up for the holidays automatically: 🎃 Spooky Skies in October (friendly bats, a big orange moon, a Ghost Parade, and a black cat on a broomstick who drops candy), 🦃 Harvest Festival in November (falling leaves, pumpkins, thankful rivals) and 🎄 Winterfrost from December to early January (snow, ornaments, presents and Jingle Bells). Rivals wear costumes, and the customizer gets seasonal outfits. Use the Season button on the title screen to pick a season any time, or turn it off.
+**Seasons:** the game dresses up for the holidays automatically: 🎃 Spooky Skies in October (friendly bats, a big orange moon, a Ghost Parade, and a black cat on a broomstick who drops candy), 🦃 Harvest Festival in November (falling leaves, pumpkins, thankful rivals) and 🎄 Winterfrost from December to early January (snow, ornaments, presents and Jingle Bells). Rivals wear costumes, and the customizer gets seasonal outfits. Tap 🎉 Holiday on the title screen to pick any holiday any time of year, or turn holidays off.
 
 The whole game is one file, `index.html`, with no build step. Music and sound are generated in the browser.
