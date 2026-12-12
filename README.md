@@ -38,4 +38,6 @@ You face four rivals, then Queen Solenne: a crowned Super version of a random cl
 
 **Music:** every arena has its own battle tune (calypso steel drums at Coral Coast, a music box under the stars, tribal drums at Ember Peaks...) and the Queen's castle gets a royal fanfare.
 
+**Seasons:** the game dresses up for the holidays automatically: 🎃 Spooky Skies in October (friendly bats, a big orange moon, a Ghost Parade, and a black cat on a broomstick who drops candy), 🦃 Harvest Festival in November (falling leaves, pumpkins, thankful rivals) and 🎄 Winterfrost from December to early January (snow, ornaments, presents and Jingle Bells). Rivals wear costumes, and the customizer gets seasonal outfits. Use the Season button on the title screen to pick a season any time, or turn it off.
+
 The whole game is one file, `index.html`, with no build step. Music and sound are generated in the browser.

@@ -47,6 +47,7 @@ button:disabled{filter:grayscale(1);opacity:.5;cursor:default;transform:none}
 .logo{font-size:92px;font-weight:700;line-height:.9;color:var(--gold);letter-spacing:2px;
   text-shadow:0 5px 0 #b2541b,0 10px 30px rgba(255,120,40,.6)}
 .logo span{display:block;font-size:64px;color:#fff3d1}
+.seasonTag{font-size:24px;font-weight:700;color:#fff3d1;margin-top:10px;text-shadow:0 2px 8px rgba(0,0,0,.7);min-height:6px}
 .tag{font-size:20px;max-width:560px;margin-top:22px;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 
 /* how */
@@ -142,8 +143,10 @@ button.icon.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;h
 
   <div id="title" class="screen show">
     <div class="logo">Skyfire<span>Crown</span></div>
+    <div id="seasonTag" class="seasonTag"></div>
     <p class="tag">Queen Solenne of Skyreach is ready to pass on her crown.<br>Win five friendly Sky Trials and become the next Dragon Queen!</p>
     <div class="row"><button id="btnPlay" class="big">Play</button><button id="btnHow" class="alt">How to Play</button></div>
+    <div class="row" style="margin-top:10px"><button id="btnSeason" class="alt" style="font-size:15px;padding:8px 18px">Season</button></div>
   </div>
 
   <div id="how" class="screen dim">
@@ -404,6 +407,63 @@ const isQueenRound = r => r === 4;
 const rivalName = r => isQueenRound(r) ? 'Queen Solenne' : CLANS[save.opponents[r]].rival;
 const rivalLine = (r, which) => isQueenRound(r) ? queenLine(save.opponents[r], which) : LINES[save.opponents[r]][which];
 const queenLine = (key, which) => LINES.queen[which].replace('{clan}', CLANS[key].name);
+
+/* ---------------- Seasons: Christmas, Thanksgiving, Halloween (automatic by date, or picked on the title screen) ---------------- */
+const SEASONS = {
+  christmas:    { name: 'Winterfrost', icon: '🎄', words: ['Jingle!', 'Ho ho!', 'Brrr!', 'Fa-la-la!'], palette: ['#ffffff', '#9fd8ff', '#e8443a', '#5fbf4a', '#ffd23f'] },
+  thanksgiving: { name: 'Harvest Festival', icon: '🦃', words: ['Gobble!', 'Crunch!', 'Yum!'], palette: ['#ffb347', '#e8572a', '#ffd23f', '#c94a1e', '#a8452a'] },
+  halloween:    { name: 'Spooky Skies', icon: '🎃', words: ['Boo!', 'Eek!', 'Trick or treat!', 'Spooky!'], palette: ['#ff8c1a', '#b48cff', '#7cff6b', '#ffd23f'] }
+};
+const SEASON_ORDER = ['auto', 'off', 'christmas', 'thanksgiving', 'halloween'];
+const SEASON_RIVAL_ACCS = { christmas: ['santa', 'elfhat', 'bells'], thanksgiving: ['leafcrown', 'autumnscarf'], halloween: ['witch', 'pumpkinhat', 'cape', 'ghost', 'catears'] };
+const THANKFUL = ["I'm thankful for a rival as good as you!", "I'm thankful for friends who help me fly better!", "I'm thankful for sunny skies and good company!", "I'm thankful we got to fly together today!"];
+function autoSeason(d = new Date()) {
+  const m = d.getMonth(), day = d.getDate();
+  if (m === 9) return 'halloween';                       // October
+  if (m === 10) return 'thanksgiving';                   // November
+  if (m === 11 || (m === 0 && day <= 6)) return 'christmas'; // December to early January
+  return null;
+}
+let seasonPref = 'auto';
+try { seasonPref = localStorage.getItem('skyfire-season') || 'auto'; } catch (e) {}
+if (!SEASON_ORDER.includes(seasonPref)) seasonPref = 'auto';
+let SEASON = null, SEA = [];
+function applySeason() {
+  SEASON = seasonPref === 'auto' ? autoSeason() : seasonPref === 'off' ? null : seasonPref;
+  for (const k in skyCache) delete skyCache[k];
+  SEA = []; skyreachArt = null;
+  refreshSeasonUI();
+}
+// rivals and title-screen dragons dress up for the season
+const seasonalLook = (k, i = 0) => SEASON ? { ...CLANS[k], acc: SEASON_RIVAL_ACCS[SEASON][Math.abs(i | 0) % SEASON_RIVAL_ACCS[SEASON].length] } : CLANS[k];
+const seasonPalette = () => SEASON ? SEASONS[SEASON].palette : ['#ffd166', '#ff5d8f', '#7ce8ff', '#b6f26b', '#c9a7ff', '#ff8c42'];
+function updateSeason(dt) {
+  if (!SEASON) { if (SEA.length) SEA = []; return; }
+  const chance = r => Math.random() < r * dt;
+  if (SEASON === 'christmas' && chance(30)) SEA.push({ k: 'snow', x: rand(-20, W), y: -10, vx: rand(5, 25), vy: rand(30, 70), s: rand(1.2, 3.2), ph: rand(0, 6), life: 30 });
+  if (SEASON === 'thanksgiving' && chance(5)) SEA.push({ k: 'leaf', x: rand(-50, W), y: -12, vx: rand(15, 45), vy: rand(30, 60), s: rand(4, 7), ph: rand(0, 6), life: 30, col: pick(['#e8572a', '#f2a03a', '#c94a1e', '#e8c23a', '#a8452a']) });
+  if (SEASON === 'halloween') {
+    if (chance(.5)) { const dir = Math.random() < .5 ? 1 : -1; SEA.push({ k: 'bat', x: dir > 0 ? -20 : W + 20, y: rand(40, H * .6), vx: dir * rand(90, 150), vy: 0, s: rand(5, 8), ph: rand(0, 6), life: 20 }); }
+    if (chance(1.5)) SEA.push({ k: 'wisp', x: rand(0, W), y: H + 10, vx: rand(-10, 10), vy: rand(-20, -40), s: rand(1.5, 3), ph: rand(0, 6), life: 25 });
+  }
+  for (const a of SEA) {
+    a.life -= dt; a.ph += dt;
+    a.x += (a.vx + Math.sin(a.ph * 1.5) * (a.k === 'snow' ? 12 : a.k === 'leaf' ? 25 : 0)) * dt;
+    a.y += (a.vy + (a.k === 'bat' ? Math.sin(a.ph * 4) * 40 : 0)) * dt;
+    if (a.y > H + 20 || a.y < -30 || a.x < -60 || a.x > W + 60) a.life = 0;
+  }
+  SEA = SEA.filter(a => a.life > 0);
+  if (SEA.length > 400) SEA.splice(0, SEA.length - 400);
+}
+// the witch's black cat also flies past on the title screen and at the crowning
+const MCAT = { on: false, wait: 3, x: 0, y: 0, dir: 1, t: 0 };
+function menuCat(g, dt) {
+  if (SEASON !== 'halloween') return;
+  if (!MCAT.on) { MCAT.wait -= dt; if (MCAT.wait <= 0) Object.assign(MCAT, { on: true, dir: Math.random() < .5 ? 1 : -1, y: rand(70, 230), t: 0 }, { x: 0 }), MCAT.x = MCAT.dir > 0 ? -70 : W + 70; return; }
+  MCAT.t += dt; MCAT.x += MCAT.dir * 170 * dt;
+  drawBroomCat(g, MCAT.x, MCAT.y, MCAT.dir, MCAT.t);
+  if (MCAT.x < -90 || MCAT.x > W + 90) { MCAT.on = false; MCAT.wait = rand(6, 10); }
+}
 const TRIALS = ['Trial of Courage','Trial of Speed','Trial of Wisdom','Trial of Heart',"The Queen's Trial"];
 const LEVELS = [
   { spirit:70,  fire:1.2,  turn:2.4, dodge:.15, spd:.80, err:.33, spec:.10 },
@@ -474,6 +534,13 @@ function mnote(m, t, dur, type, vol, attack = .01) {
   o.connect(g).connect(MUSICBUS); o.start(t); o.stop(t + dur + .05);
 }
 function drum(kind, t) {
+  if (kind === 'jingle') { // sleigh bells
+    const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    src.buffer = NOISE; f.type = 'bandpass'; f.frequency.value = 8500; f.Q.value = 3;
+    g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
+    src.connect(f).connect(g).connect(MUSICBUS); src.start(t, Math.random() * .3); src.stop(t + .14);
+    return;
+  }
   if (kind === 'tom') { // deep friendly tom for the tribal Ember Peaks beat
     const o = AC.createOscillator(), g = AC.createGain();
     o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(70, t + .22);
@@ -511,6 +578,13 @@ const TRACKS = {
   battle: { bpm: 138, chords: ['Am','F','C','G','Am','F','C','G'],
     mel: [69,0,72,0,76,0,74,72, 72,0,69,0,65,0,67,69, 67,0,72,0,76,0,79,0, 79,0,77,76,74,0,71,0,
           76,0,77,76,74,0,72,0, 72,0,74,72,69,0,65,0, 67,0,72,74,76,0,79,0, 79,0,0,0,74,0,0,0] },
+
+  // Christmas menu theme: Jingle Bells (a public-domain carol from 1857)
+  menu_xmas: { bpm: 116, chords: ['C','C','C','C','F','C','D','G'],
+    mel: notes(`E5 . E5 . E5 . . . | E5 . E5 . E5 . . . | E5 . G5 . C5 . . D5 | E5 . . . . . . . |
+                F5 . F5 . F5 . . F5 | F5 . E5 . E5 . E5 E5 | E5 . D5 . D5 . E5 . | D5 . . . G5 . . .`),
+    style: { pad: .02, drums: { kick: 'x...x...' }, bass: 'bounce',
+             lead: { wave: 'triangle', vol: .06, oct: 0, double: 'sine', dvol: .02, doubleOct: 12 } } },
 
   /* ---- one battle tune per arena (style = drums / bass / arpeggio / lead instrument) ---- */
   arena_ember: { bpm: 140, chords: ['Am','Am','F','G','Am','Am','Dm','E'],  // fiery and bold, tribal toms
@@ -620,6 +694,10 @@ const Music = {
       if (loop % 2 === 0) { if (m) { mnote(m, t, spb * len, 'square', .028); mnote(m, t, spb * len, 'triangle', .05); } }
       else if (b === 0) mnote(ch[2] + 12, t, spb * 7, 'sine', .05, .2);                  // calmer counter-line
     }
+    // seasonal layers on top of every tune
+    if (SEASON === 'christmas' && !(b & 1)) drum('jingle', t);                                       // sleigh bells
+    if (SEASON === 'halloween' && (b === 0 || b === 3 || b === 6)) mnote(ch[b % 3] + 24, t, spb * .45, 'triangle', .02); // xylophone "bones"
+    if (SEASON === 'thanksgiving' && m) mnote(m, t, spb * Math.max(1, len) * .95, 'sawtooth', .01, .06);          // soft fiddle
   }
 };
 const SFX = {
@@ -632,6 +710,7 @@ const SFX = {
   gem:   () => [880, 1175, 1568].forEach((f, i) => tone(f, .14, 'sine', .06, 0, i * .05)),
   toss:  () => tone(400, .3, 'sine', .05, 500),
   thud:  () => tone(150, .12, 'sine', .06, -70),
+  meow:  () => { tone(700, .12, 'triangle', .05, 250); tone(900, .25, 'triangle', .04, -450, .1); },
   event: () => [392, 523, 659, 784].forEach((f, i) => tone(f, .18, 'triangle', .05, 0, i * .08)),
   geyser: () => { tone(90, .6, 'sawtooth', .04, 200); tone(300, .4, 'sine', .04, 400, .05); },
   boing: () => tone(220, .25, 'sine', .07, 500),
@@ -982,6 +1061,7 @@ function drawAmbient(g, key) {
 function drawSceneBack(g, key, dt, royal) {
   const th = THEMES[key];
   g.drawImage(th ? themeSky(key, royal) : bg, 0, 0);
+  if (SEASON) drawSeasonSky(g);
   if (th && th.lightning && LIGHT.flash > 0 && LIGHT.bolt) {
     g.save(); g.strokeStyle = `rgba(220,235,255,${LIGHT.flash})`; g.lineWidth = 3; g.shadowColor = '#bcd8ff'; g.shadowBlur = 16;
     g.beginPath(); LIGHT.bolt.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.restore();
@@ -1051,6 +1131,13 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
     if (c.pattern === 'spots') for (const [px, py, pr] of [[-9, 5, 3.2], [3, -6, 2.8], [10, 4, 2.4], [-4, -4, 2]]) { g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill(); }
     if (c.pattern === 'stripes') { g.lineWidth = 2.6; for (const px of [-11, -4, 3, 10]) { g.beginPath(); g.moveTo(px - 2, -12); g.quadraticCurveTo(px + 2, 0, px - 2, 12); g.stroke(); } }
     if (c.pattern === 'stars') for (const [px, py] of [[-8, 5], [4, -5], [10, 5]]) { star(g, px, py, 3.4, 5, .45, 0); g.fill(); }
+    if (c.pattern === 'sweater') { // cozy holiday sweater
+      g.fillStyle = '#d12b3a'; g.fillRect(-20, -12, 40, 24);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1.6;
+      for (const yy of [-6, 6]) { g.beginPath(); for (let xx = -20; xx <= 20; xx += 4) g.lineTo(xx, yy + ((xx / 4) % 2 ? 2 : -2)); g.stroke(); }
+      g.fillStyle = '#ffffff'; for (const xx of [-10, 0, 10]) { star(g, xx, 0, 2.6, 6, .4, 0); g.fill(); }
+      g.fillStyle = '#2f8a4a'; for (const xx of [-15, -5, 5, 15]) { g.beginPath(); g.arc(xx, 10, 1.4, 0, TAU); g.fill(); }
+    }
     g.restore();
   }
   // back spikes / patterns
@@ -1158,6 +1245,68 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
       g.fillStyle = 'rgba(255,255,255,.6)'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(31.5, 6.2 * sd - 1.6, 1.6, .9, .5, 0, TAU); g.fill(); }
       break;
   }
+  switch (c.acc) { // seasonal costumes
+    case 'santa': case 'elfhat': {
+      const santa = c.acc === 'santa', wob = Math.sin(t * 3) * 2;
+      g.fillStyle = santa ? '#d12b3a' : '#2f9a4a';
+      g.beginPath(); g.moveTo(24, -6); g.quadraticCurveTo(12, -8, 4 + wob, 1); g.quadraticCurveTo(12, 8, 24, 6); g.closePath(); g.fill();
+      g.beginPath(); g.ellipse(20, 0, 6, 7, 0, 0, TAU); g.fill();
+      g.fillStyle = santa ? '#ffffff' : '#ffd23f'; g.beginPath(); g.ellipse(24.5, 0, 2.6, 8, 0, 0, TAU); g.fill();
+      g.beginPath(); g.arc(4 + wob, 1, 3.2, 0, TAU); g.fill();
+      break;
+    }
+    case 'bells':
+      g.fillStyle = '#d12b3a'; g.beginPath(); g.ellipse(15, 0, 3.2, 8, 0, 0, TAU); g.fill();
+      for (const by of [-6, 0, 6]) { g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(17, by, 2.1, 0, TAU); g.fill(); g.fillStyle = '#7a5a10'; g.beginPath(); g.arc(17.6, by, .6, 0, TAU); g.fill(); }
+      break;
+    case 'leafcrown':
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.fillStyle = ['#e8572a', '#f2a03a', '#c94a1e', '#e8c23a'][i % 4];
+        g.beginPath(); g.ellipse(25 + Math.cos(a) * 10, Math.sin(a) * 9.5, 3.6, 1.8, a + 1.2, 0, TAU); g.fill(); }
+      break;
+    case 'autumnscarf': {
+      g.fillStyle = '#e8762a'; g.strokeStyle = '#8a3a1e'; g.lineWidth = 1.2;
+      g.beginPath(); g.ellipse(15, 0, 3.6, 8, 0, 0, TAU); g.fill(); g.stroke();
+      g.strokeStyle = '#e8762a'; g.lineWidth = 4;
+      for (const sd of [-1, 1]) { const w = Math.sin(t * 8 + sd) * 4; g.beginPath(); g.moveTo(13, 3 * sd); g.quadraticCurveTo(4, 7 * sd + w, -6, 6 * sd - w); g.stroke(); }
+      g.strokeStyle = '#8a3a1e'; g.lineWidth = 1.2; for (const yy of [-4, 4]) { g.beginPath(); g.moveTo(13, yy); g.lineTo(17, yy); g.stroke(); }
+      break;
+    }
+    case 'witch': {
+      const wob = Math.sin(t * 2.5) * 1.5;
+      g.fillStyle = '#3a1f5a'; g.beginPath(); g.ellipse(21, 0, 10, 12, 0, 0, TAU); g.fill();
+      g.strokeStyle = '#ff8c1a'; g.lineWidth = 2; g.beginPath(); g.arc(21, 0, 6.5, 0, TAU); g.stroke();
+      g.fillStyle = '#5b2a86'; g.beginPath(); g.moveTo(25, -5); g.lineTo(8 + wob, 3); g.lineTo(25, 5); g.closePath(); g.fill();
+      g.beginPath(); g.arc(21, 0, 5.5, 0, TAU); g.fill();
+      break;
+    }
+    case 'pumpkinhat':
+      g.fillStyle = '#ff8c1a'; g.beginPath(); g.ellipse(21, 0, 7.5, 9, 0, 0, TAU); g.fill();
+      g.strokeStyle = '#d0661a'; g.lineWidth = 1.2; for (const yy of [-4, 0, 4]) { g.beginPath(); g.ellipse(21, yy, 7, 2.4, 0, 0, TAU); g.stroke(); }
+      g.fillStyle = '#4a8a2a'; g.beginPath(); g.ellipse(18, 0, 2.2, 1.6, 0, 0, TAU); g.fill();
+      break;
+    case 'cape': {
+      const w = Math.sin(t * 6) * 3;
+      g.fillStyle = 'rgba(91,42,134,.95)'; g.strokeStyle = '#ff8c1a'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(14, -8); g.quadraticCurveTo(-6, -16 - w, -24, -12 + w); g.quadraticCurveTo(-30, 0, -24, 12 - w); g.quadraticCurveTo(-6, 16 + w, 14, 8); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(15, 0, 2.2, 0, TAU); g.fill();
+      break;
+    }
+    case 'ghost': { // a sheet with eyeholes over the whole dragon
+      g.fillStyle = 'rgba(255,255,255,.88)';
+      g.beginPath(); g.moveTo(42, 0); g.quadraticCurveTo(40, -15, 14, -15); g.lineTo(-16, -13);
+      for (let i = 0; i < 4; i++) g.quadraticCurveTo(-24 - (i % 2) * 4, -13 + i * 6.5 + 3, -18 - ((i + 1) % 2) * 4, -13 + (i + 1) * 6.5);
+      g.lineTo(14, 15); g.quadraticCurveTo(40, 15, 42, 0); g.fill();
+      g.fillStyle = '#2a1f45'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(31, 5 * sd, 2.4, 3, 0, 0, TAU); g.fill(); }
+      break;
+    }
+    case 'catears':
+      for (const sd of [-1, 1]) {
+        g.fillStyle = '#141018'; g.beginPath(); g.moveTo(24, 4 * sd); g.lineTo(16, 14 * sd); g.lineTo(20, 4 * sd); g.closePath(); g.fill();
+        g.fillStyle = '#ff9ec7'; g.beginPath(); g.moveTo(22.5, 5 * sd); g.lineTo(17.5, 11.5 * sd); g.lineTo(20, 5 * sd); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(30,20,40,.7)'; g.lineWidth = .8; for (const k3 of [-1, 1]) { g.beginPath(); g.moveTo(38, 3 * sd); g.lineTo(46, (5 + k3 * 1.5) * sd); g.stroke(); }
+      }
+      break;
+  }
   if (o.crown) drawCrownTop(g, 25, 0, 7);
 
   // status effects
@@ -1187,7 +1336,127 @@ function drawCrownTop(g, x, y, r) {
   g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#ff5d8f'; g.beginPath(); g.arc(0, 0, r * .45, 0, TAU); g.fill();
   g.fillStyle = '#7ce8ff'; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + TAU / 12; g.beginPath(); g.arc(Math.cos(a) * r * 1.05, Math.sin(a) * r * 1.05, 1.1, 0, TAU); g.fill(); }
+  if (SEASON === 'christmas') { // a sprig of holly on the crown
+    g.fillStyle = '#2f8a3a'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * r * .45, -r * .2, r * .5, r * .22, sd * .6, 0, TAU); g.fill(); }
+    g.fillStyle = '#e8243a'; for (const [bx, by] of [[0, 0], [r * .22, r * .18], [-r * .22, r * .18]]) { g.beginPath(); g.arc(bx, by, r * .16, 0, TAU); g.fill(); }
+  }
   g.restore();
+}
+
+/* ---- seasonal drawing helpers ---- */
+function drawSeasonSky(g) {
+  if (SEASON === 'christmas') { g.fillStyle = 'rgba(210,230,255,.10)'; g.fillRect(0, 0, W, H); }
+  if (SEASON === 'thanksgiving') { g.fillStyle = 'rgba(255,150,60,.12)'; g.fillRect(0, 0, W, H); }
+  if (SEASON === 'halloween') { // a friendly night with a big orange moon
+    g.fillStyle = 'rgba(30,8,50,.33)'; g.fillRect(0, 0, W, H);
+    const mx = 150, my = 95, mg = g.createRadialGradient(mx, my, 20, mx, my, 150);
+    mg.addColorStop(0, 'rgba(255,170,70,.55)'); mg.addColorStop(1, 'rgba(255,170,70,0)');
+    g.fillStyle = mg; g.beginPath(); g.arc(mx, my, 150, 0, TAU); g.fill();
+    g.fillStyle = '#ffb347'; g.beginPath(); g.arc(mx, my, 46, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(220,120,40,.45)'; for (const [cx, cy, r] of [[-14, -10, 9], [12, 8, 7], [-6, 18, 5]]) { g.beginPath(); g.arc(mx + cx, my + cy, r, 0, TAU); g.fill(); }
+  }
+}
+function drawSeasonFx(g) {
+  for (const a of SEA) {
+    if (a.k === 'snow') { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill(); }
+    else if (a.k === 'leaf') {
+      g.save(); g.translate(a.x, a.y); g.rotate(a.ph * 2); g.fillStyle = a.col; g.beginPath(); g.ellipse(0, 0, a.s, a.s * .55, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(90,40,10,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-a.s, 0); g.lineTo(a.s, 0); g.stroke(); g.restore();
+    } else if (a.k === 'bat') drawBat(g, a.x, a.y, a.s, a.ph);
+    else if (a.k === 'wisp') {
+      const al = .4 + .3 * Math.sin(a.ph * 3);
+      g.fillStyle = `rgba(255,170,70,${al * .3})`; g.beginPath(); g.arc(a.x, a.y, a.s * 4, 0, TAU); g.fill();
+      g.fillStyle = `rgba(255,200,120,${al})`; g.beginPath(); g.arc(a.x, a.y, a.s, 0, TAU); g.fill();
+    }
+  }
+}
+function drawBat(g, x, y, s, t) { // a little cartoon bat
+  g.save(); g.translate(x, y); const f = Math.sin(t * 16);
+  g.fillStyle = '#1c1028';
+  for (const sd of [-1, 1]) {
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(sd * s * .9, -s * (.6 + f * .5), sd * s * 1.8, -s * .2 - f * s * .5);
+    g.quadraticCurveTo(sd * s * 1.3, s * .1, sd * s * 1.1, s * .35); g.quadraticCurveTo(sd * s * .7, s * .1, 0, s * .3); g.closePath(); g.fill();
+  }
+  g.beginPath(); g.ellipse(0, 0, s * .4, s * .55, 0, 0, TAU); g.fill();
+  for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * s * .1, -s * .4); g.lineTo(sd * s * .32, -s * .85); g.lineTo(sd * s * .36, -s * .3); g.fill(); }
+  g.fillStyle = '#ffd166'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * s * .15, -s * .15, s * .09, 0, TAU); g.fill(); }
+  g.restore();
+}
+function drawBroomCat(g, x, y, dir, t) { // the witch's black cat riding a broomstick, in a tiny witch hat
+  g.save(); g.translate(x, y + Math.sin(t * 3) * 4); g.scale(dir * 1.4, 1.4); g.rotate(-.06); g.lineCap = 'round';
+  g.strokeStyle = '#8a5a30'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-34, 4); g.lineTo(30, 0); g.stroke();
+  g.fillStyle = '#e8b84a'; g.beginPath(); g.moveTo(-30, 2); g.lineTo(-52, -6); g.lineTo(-56, 6); g.lineTo(-50, 14); g.closePath(); g.fill();
+  g.strokeStyle = '#b8862a'; g.lineWidth = 1; for (const yy of [-2, 3, 8]) { g.beginPath(); g.moveTo(-32, 3); g.lineTo(-52, yy); g.stroke(); }
+  g.strokeStyle = '#7a3fbf'; g.lineWidth = 3; g.beginPath(); g.moveTo(-30, 0); g.lineTo(-30, 6); g.stroke();
+  for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(255,220,120,${.5 - i * .15})`; g.beginPath(); g.arc(-60 - i * 9, 4 + Math.sin(t * 8 + i) * 3, 2.2 - i * .5, 0, TAU); g.fill(); } // sparkle trail
+  g.strokeStyle = '#141018'; g.lineWidth = 4.5;
+  g.beginPath(); g.moveTo(-10, -6); g.quadraticCurveTo(-26, -10 + Math.sin(t * 4) * 4, -22, -26); g.quadraticCurveTo(-20, -32, -15, -29); g.stroke(); // tail
+  g.fillStyle = '#141018';
+  g.beginPath(); g.ellipse(-2, -8, 13, 9, -.1, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(6, 2, 3, 5, .3, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-8, 2, 3, 5, -.2, 0, TAU); g.fill();
+  g.beginPath(); g.arc(11, -19, 9, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(4, -24); g.lineTo(5, -34); g.lineTo(11, -27); g.fill();
+  g.beginPath(); g.moveTo(12, -27); g.lineTo(18, -34); g.lineTo(19, -23); g.fill();
+  g.fillStyle = '#ffd23f'; for (const ex of [8, 15]) { g.beginPath(); g.ellipse(ex, -20, 2.4, 3, 0, 0, TAU); g.fill(); }
+  g.fillStyle = '#141018'; for (const ex of [8, 15]) { g.beginPath(); g.ellipse(ex + .5, -20, .9, 2.4, 0, 0, TAU); g.fill(); }
+  g.fillStyle = '#ff9ec7'; g.beginPath(); g.arc(12, -15.5, 1.3, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = .8;
+  for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(12, -15); g.lineTo(24, -16 + sd * 2.5); g.stroke(); g.beginPath(); g.moveTo(12, -15); g.lineTo(0, -16 + sd * 2.5); g.stroke(); }
+  g.fillStyle = '#5b2a86'; g.beginPath(); g.ellipse(11, -27, 9, 2.2, -.1, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(6, -28); g.lineTo(13, -42); g.lineTo(19, -38); g.lineTo(15, -28); g.closePath(); g.fill();
+  g.fillStyle = '#ff8c1a'; g.fillRect(7, -30, 9, 2);
+  g.restore();
+}
+function drawGhost(g, x, y, t) { // a friendly little ghost
+  g.save(); g.translate(x, y + Math.sin(t * 2.5) * 5);
+  g.fillStyle = 'rgba(20,10,40,.2)'; g.beginPath(); g.ellipse(6, 34, 20, 7, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.93)'; g.beginPath(); g.arc(0, -6, 22, Math.PI, 0); g.lineTo(22, 18);
+  for (let i = 0; i < 4; i++) { const xx = 22 - (i + 1) * 11; g.quadraticCurveTo(xx + 5.5, 18 + (i % 2 ? -6 : 8) + Math.sin(t * 6 + i) * 2, xx, 18); }
+  g.closePath(); g.fill();
+  g.fillStyle = '#2a1f45'; for (const ex of [-8, 8]) { g.beginPath(); g.ellipse(ex, -6, 3.6, 5, 0, 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(255,150,190,.6)'; for (const ex of [-13, 13]) { g.beginPath(); g.ellipse(ex, 2, 4, 2.4, 0, 0, TAU); g.fill(); }
+  g.strokeStyle = '#2a1f45'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 2, 4, .2, Math.PI - .2); g.stroke();
+  g.restore();
+}
+function drawSeasonTreat(g, s, t) { // Sun Gems become ornaments, golden apples or candy
+  g.scale(s, s);
+  if (SEASON === 'christmas') {
+    const og = g.createRadialGradient(-4, -2, 2, 0, 2, 14); og.addColorStop(0, '#ff8a8a'); og.addColorStop(1, '#c41e2a');
+    g.fillStyle = og; g.beginPath(); g.arc(0, 2, 13, 0, TAU); g.fill();
+    g.fillStyle = '#ffd23f'; g.fillRect(-4, -14, 8, 5); g.strokeStyle = '#ffd23f'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, -16, 3, 0, TAU); g.stroke();
+    g.strokeStyle = '#ffd23f'; g.beginPath(); g.moveTo(-12, 4); g.quadraticCurveTo(0, 10, 12, 4); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 2, 8, 3.6, 4.6); g.stroke();
+  } else if (SEASON === 'thanksgiving') {
+    const ag = g.createRadialGradient(-4, -2, 2, 0, 2, 14); ag.addColorStop(0, '#fff1a8'); ag.addColorStop(1, '#e0a020');
+    g.fillStyle = ag; g.beginPath(); g.arc(-5, 3, 10, 0, TAU); g.arc(5, 3, 10, 0, TAU); g.fill();
+    g.strokeStyle = '#6b4a30'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -6); g.lineTo(2, -14); g.stroke();
+    g.fillStyle = '#5fbf4a'; g.beginPath(); g.ellipse(7, -12, 6, 3, -.5, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(-7, -1, 3, 4, .4, 0, TAU); g.fill();
+  } else if (SEASON === 'halloween') {
+    g.rotate(Math.sin(t * 2) * .3);
+    g.fillStyle = '#ff8c1a'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 9, 0); g.lineTo(sd * 20, -8); g.lineTo(sd * 20, 8); g.closePath(); g.fill(); }
+    g.fillStyle = '#b48cff'; g.beginPath(); g.ellipse(0, 0, 11, 9, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; for (const xx of [-5, 0, 5]) { g.beginPath(); g.moveTo(xx - 3, -8); g.lineTo(xx + 3, 8); g.stroke(); }
+  }
+}
+function drawSeasonWrap(g, key, s, t) { // fan gifts arrive as presents, harvest baskets or trick-or-treat bags
+  if (!SEASON) { drawGiftIcon(g, key, s, t); return; }
+  g.save(); g.scale(s, s);
+  if (SEASON === 'christmas') {
+    g.fillStyle = key.length % 2 ? '#d12b3a' : '#2f8a4a'; g.fillRect(-14, -8, 28, 22);
+    g.fillStyle = '#ffd23f'; g.fillRect(-2.5, -8, 5, 22); g.fillRect(-14, 0, 28, 4);
+    for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 6, -11, 6, 4, sd * .5, 0, TAU); g.fill(); }
+  } else if (SEASON === 'thanksgiving') {
+    g.strokeStyle = '#8a5a30'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 14, Math.PI, 0); g.stroke();
+    g.fillStyle = '#b07a40'; g.beginPath(); g.moveTo(-16, 0); g.lineTo(16, 0); g.lineTo(12, 14); g.lineTo(-12, 14); g.closePath(); g.fill();
+    g.strokeStyle = '#7a5028'; g.lineWidth = 1.2; for (const yy of [4, 9]) { g.beginPath(); g.moveTo(-14, yy); g.lineTo(14, yy); g.stroke(); }
+  } else {
+    g.fillStyle = '#ff8c1a'; g.beginPath(); g.moveTo(-13, -6); g.lineTo(13, -6); g.lineTo(15, 15); g.lineTo(-15, 15); g.closePath(); g.fill();
+    g.fillStyle = '#2a1f45'; g.beginPath(); g.moveTo(-7, 1); g.lineTo(-3, 1); g.lineTo(-5, -3); g.fill(); g.beginPath(); g.moveTo(3, 1); g.lineTo(7, 1); g.lineTo(5, -3); g.fill();
+    g.beginPath(); g.arc(0, 6, 6, .1, Math.PI - .1); g.fill();
+  }
+  g.restore();
+  g.save(); g.translate(0, -16 * s); drawGiftIcon(g, key, s * .55, t); g.restore();
 }
 
 /* ---------------- Particles & floating text ---------------- */
@@ -1386,10 +1655,11 @@ function startRound() {
   p.clan = lookClan(save.clan); // your customized look
   const e = makeDragon(oppKey, W - 170, H / 2 + 20, false, rivalName(r));
   e.queen = isQueenRound(r); // the Queen is a Super version of her clan: bigger, crowned and glowing
+  if (SEASON) e.clan = { ...e.clan, acc: pick(SEASON_RIVAL_ACCS[SEASON]) }; // rivals dress up for the season
   e.maxSpirit = e.spirit = Math.round(L.spirit * dm);
   e.ai = { t: 0, strafe: Math.random() < .5 ? 1 : -1, want: 260, err: 0, fireT: 1, dodgeCd: 0,
     fire: L.fire / dm, turn: L.turn * (0.85 + 0.15 * dm), dodge: clamp(L.dodge * dm, 0, .7), spd: L.spd * (0.9 + 0.1 * dm), errMax: L.err / dm, spec: L.spec * dm };
-  G = { p, e, shots: [], gems: [], gemT: 6, chargeT: rand(10, 13), tossT: rand(5, 7), fans: [], tosses: [], evT: rand(8, 10), ev: null, banner: null, cd: 3.7, lastLabel: '', over: null, shake: 0, t: 0, hintT: r === 0 ? 7 : 0 };
+  G = { p, e, shots: [], gems: [], gemT: 6, chargeT: rand(10, 13), tossT: rand(5, 7), fans: [], tosses: [], evT: rand(8, 10), ev: null, banner: null, catT: rand(9, 13), cat: null, cd: 3.7, lastLabel: '', over: null, shake: 0, t: 0, hintT: r === 0 ? 7 : 0 };
   G.theme = oppKey; // the arena looks like the rival's home
   G.queen = e.queen;
   G.islands = makeIslands(r);
@@ -1573,7 +1843,7 @@ function hit(tgt, s) {
   if (s.slowing) { tgt.slow = 2.5; floatText(tgt.x, tgt.y + 40, 'Tangled!', '#8cf07a', 18); }
   else if (s.sticky) { tgt.slow = Math.max(tgt.slow, 1.8); floatText(tgt.x, tgt.y + 40, 'Sticky!', '#d9a441', 18); }
   burst(s.x, s.y, s.color, 12, 170, Math.random() < .5 ? 'star' : 'dot', 3);
-  floatText(tgt.x + rand(-15, 15), tgt.y - 40, pick(s.owner.clan.words), s.color, 22);
+  floatText(tgt.x + rand(-15, 15), tgt.y - 40, pick(SEASON && Math.random() < .5 ? SEASONS[SEASON].words : s.owner.clan.words), s.color, 22);
   tgt.isPlayer ? SFX.hurt() : SFX.hit();
   G.shake = tgt.isPlayer ? 5 : 3;
   if (tgt.spirit <= 0) endRound(tgt);
@@ -1785,6 +2055,39 @@ function buildIslandArt(R, kind, themeKey) {
         circ(x + 3, y + 4, r, 'rgba(20,60,20,.35)'); circ(x, y, r, '#2e7d32'); circ(x - r * .25, y - r * .25, r * .62, '#4caf50'); circ(x - r * .4, y - r * .4, r * .25, 'rgba(255,255,255,.18)');
     }
   }
+  // seasonal decorations
+  const pumpkin = (x, y, r, face) => {
+    circ(x + 2, y + 3, r, 'rgba(0,0,0,.3)');
+    g.fillStyle = '#ff8c1a'; g.beginPath(); g.ellipse(x, y, r, r * .85, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#d0661a'; g.lineWidth = 1.2; for (const k2 of [-.45, 0, .45]) { g.beginPath(); g.ellipse(x + k2 * r, y, r * .35, r * .82, 0, 0, TAU); g.stroke(); }
+    g.fillStyle = '#4a8a2a'; g.fillRect(x - 1.5, y - r * .95, 3, r * .35);
+    if (face) { g.fillStyle = '#ffe066'; g.beginPath(); g.moveTo(x - r * .5, y - r * .1); g.lineTo(x - r * .2, y - r * .1); g.lineTo(x - r * .35, y - r * .4); g.fill();
+      g.beginPath(); g.moveTo(x + r * .5, y - r * .1); g.lineTo(x + r * .2, y - r * .1); g.lineTo(x + r * .35, y - r * .4); g.fill();
+      g.beginPath(); g.arc(x, y + r * .1, r * .45, .2, Math.PI - .2); g.fill(); }
+  };
+  if (SEASON === 'christmas') { // snowy top and a little decorated tree
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    for (let i = 0; i < 8; i++) { const [x, y] = spot(.72); g.beginPath(); g.ellipse(x, y, R * rand(.12, .22), R * rand(.07, .13), rand(0, 3), 0, TAU); g.fill(); }
+    blob(1, -1); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4; g.stroke();
+    const tx = R * .38, ty = -R * .32;
+    circ(tx + 3, ty + 4, R * .2, 'rgba(0,0,0,.25)');
+    g.fillStyle = '#2f7a3a'; star(g, tx, ty, R * .21, 8, .55, 0); g.fill(); g.fillStyle = '#3f9a4a'; star(g, tx, ty, R * .13, 8, .55, .2); g.fill();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; circ(tx + Math.cos(a) * R * .12, ty + Math.sin(a) * R * .12, 1.8, ['#ff4d6d', '#ffd23f', '#7cc8ff'][i % 3]); }
+    g.fillStyle = '#ffd23f'; star(g, tx, ty, 4.5, 5, .45, 0); g.fill();
+  } else if (SEASON === 'thanksgiving') { // pumpkins and corn
+    pumpkin(-R * .35, R * .3, R * .13, false); pumpkin(-R * .14, R * .42, R * .09, false);
+    g.strokeStyle = '#d8b450'; g.lineWidth = 2.5;
+    for (const dx of [0, 6, 12]) { g.beginPath(); g.moveTo(R * .35 + dx, -R * .1); g.lineTo(R * .33 + dx, -R * .42); g.stroke(); }
+    g.fillStyle = '#ffd23f'; for (const dx of [0, 12]) { g.beginPath(); g.ellipse(R * .34 + dx, -R * .3, 2.5, 6, 0, 0, TAU); g.fill(); }
+  } else if (SEASON === 'halloween') { // smiling jack-o'-lanterns and candy corn
+    g.save(); g.shadowColor = '#ffb347'; g.shadowBlur = 10;
+    pumpkin(-R * .35, R * .3, R * .14, true); pumpkin(R * .35, -R * .3, R * .1, true);
+    g.restore();
+    for (let i = 0; i < 3; i++) { const [x, y] = spot(.6);
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(x - 4, y + 4); g.lineTo(x + 4, y + 4); g.lineTo(x, y - 6); g.fill();
+      g.fillStyle = '#ff8c1a'; g.beginPath(); g.moveTo(x - 2.6, y + .5); g.lineTo(x + 2.6, y + .5); g.lineTo(x, y - 6); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 1.2, y - 3); g.lineTo(x + 1.2, y - 3); g.lineTo(x, y - 6); g.fill(); }
+  }
   return { canvas: c, size: S };
 }
 function newIsland(R, x, y, vx, themeKey) {
@@ -1857,6 +2160,7 @@ const EVENTS = {
   shadow:  { icon: '🏮', name: 'Lanterns Out!',     tip: 'It gets dark, but dragons still glow.' },
   blossom: { icon: '🌸', name: 'Petal Whirlwind!',  tip: 'The whirlwind spins breath around!' }
 };
+EVENTS.ghosts = { icon: '👻', name: 'Ghost Parade!', tip: 'Friendly ghosts float by. They block breath!' };
 const dimCv = document.createElement('canvas'); dimCv.width = W; dimCv.height = H;
 function openSpot(minFromDragons = 110, pad = 90) {
   for (let i = 0; i < 30; i++) {
@@ -1877,7 +2181,7 @@ function pushFromCircle(d, cx, cy, r) {
 const whaleParts = wh => [[wh.x + wh.dir * 28, wh.y, 40], [wh.x - wh.dir * 22, wh.y, 36], [wh.x - wh.dir * 62, wh.y, 22]];
 
 function startEvent() {
-  const k = G.theme, ev = { k, t: 0, dur: 9 };
+  const k = SEASON === 'halloween' && Math.random() < .45 ? 'ghosts' : G.theme, ev = { k, t: 0, dur: 9 };
   G.banner = { ...EVENTS[k], t: 3 };
   SFX.event();
   switch (k) {
@@ -1888,6 +2192,8 @@ function startEvent() {
     case 'moss': ev.dur = 9; ev.pads = [openSpot(70), openSpot(70), openSpot(70)].map(([x, y]) => ({ x, y, r: 30, squish: 0, cd: { p: 0, e: 0 }, grow: 0 })); break;
     case 'gold': { const [x, y] = openSpot(0); ev.beam = { x, y, tx: x, ty: y, r: 85 }; ev.dur = 9; break; }
     case 'shadow': ev.dur = 7; break;
+    case 'ghosts': { const dir = Math.random() < .5 ? 1 : -1; ev.dir = dir; ev.dur = 99;
+      ev.ghosts = [0, 1, 2, 3].map(i => ({ x: (dir > 0 ? -60 : W + 60) - dir * i * 120, y: rand(MINY + 60, MAXY - 60), ph: rand(0, 6) })); break; }
     case 'blossom': { const dir = Math.random() < .5 ? 1 : -1; ev.wind = { x: dir > 0 ? -60 : W + 60, y: rand(MINY + 80, MAXY - 80), dir, r: 62, ph: rand(0, 6) }; ev.dur = 99; break; }
   }
   G.ev = ev;
@@ -1970,6 +2276,13 @@ function updateEvent(dt, active) {
       }
       break;
     }
+    case 'ghosts':
+      for (const gh of ev.ghosts) {
+        gh.ph += dt; gh.x += ev.dir * 70 * dt; gh.y = clamp(gh.y + Math.sin(gh.ph * 1.4) * 25 * dt, MINY + 40, MAXY - 40);
+        for (const d of dragons) pushFromCircle(d, gh.x, gh.y, 26 + d.r * .6);
+      }
+      if (ev.ghosts.every(gh => ev.dir > 0 ? gh.x > W + 60 : gh.x < -60)) endEvent();
+      break;
     case 'blossom': {
       const w = ev.wind; w.ph += dt; w.x += w.dir * 75 * dt; w.y += Math.sin(w.ph * 1.3) * 60 * dt; w.y = clamp(w.y, MINY + 60, MAXY - 60);
       for (const d of dragons) {
@@ -1990,6 +2303,7 @@ function updateEvent(dt, active) {
 function eventBlocksShot(s) {
   const ev = G.ev; if (!ev) return false;
   if (ev.k === 'ember' && ev.t > 1.6) return ev.geysers.some(gy => Math.hypot(s.x - gy.x, s.y - gy.y) < gy.r);
+  if (ev.k === 'ghosts') return ev.ghosts.some(gh => Math.hypot(s.x - gh.x, s.y - gh.y) < 24);
   if (ev.k === 'tide') return whaleParts(ev.whale).some(([cx, cy, r]) => Math.hypot(s.x - cx, s.y - cy) < r);
   return false;
 }
@@ -2046,6 +2360,7 @@ function drawEventUnder(g) {
       }
       break;
     case 'tide': drawWhale(g, ev.whale); break;
+    case 'ghosts': for (const gh of ev.ghosts) drawGhost(g, gh.x, gh.y, T + gh.ph); break;
     case 'glimmer':
       for (const st of ev.stars) if (!st.landed && ev.t > st.delay - .4) { // twinkle where a star will land
         g.strokeStyle = `rgba(255,246,200,${.4 + .4 * Math.sin(T * 12)})`; g.lineWidth = 2; g.beginPath(); g.arc(st.x1, st.y1, 16, 0, TAU); g.stroke();
@@ -2124,6 +2439,23 @@ function drawBanner(g) {
   g.font = '700 26px Fredoka, sans-serif'; g.fillStyle = '#ffd166'; g.fillText(`${b.icon} ${b.name}`, W / 2, 114);
   g.font = '500 14px Fredoka, sans-serif'; g.fillStyle = '#fff'; g.fillText(b.tip, W / 2, 139);
   g.restore();
+}
+
+// Halloween: a black cat on a broomstick zooms across and drops candy (Spirit) for either dragon
+function updateCat(dt, active) {
+  if (SEASON !== 'halloween') return;
+  if (!G.cat) {
+    if (active) { G.catT -= dt; if (G.catT <= 0) { const dir = Math.random() < .5 ? 1 : -1;
+      G.cat = { x: dir > 0 ? -60 : W + 60, y: rand(MINY + 50, MAXY - 90), dir, t: 0, drops: [rand(250, 420), rand(540, 710)].map(v => dir > 0 ? v : W - v) }; } }
+    return;
+  }
+  const c = G.cat; c.t += dt; c.x += c.dir * 210 * dt;
+  c.drops.forEach((dx, i) => {
+    if (dx == null || (c.dir > 0 ? c.x < dx : c.x > dx)) return;
+    c.drops[i] = null;
+    if (!G.over && !insideIsland(c.x, c.y + 24, 30)) { G.gems.push({ x: c.x, y: c.y + 24, t: 0, type: 'sun' }); floatText(c.x, c.y - 44, 'Meow!', '#ffd166', 18); SFX.meow(); }
+  });
+  if (c.x < -80 || c.x > W + 80) { G.cat = null; G.catT = rand(15, 21); }
 }
 
 /* ---- cheering spectators who toss clan gifts ---- */
@@ -2249,6 +2581,7 @@ function update(dt) {
     G.chargeT -= dt; if (G.chargeT <= 0 && !G.gems.some(g => g.type === 'charge')) { spawnGem('charge'); G.chargeT = rand(12, 16); }
   }
   updateFans(dt, active);
+  updateCat(dt, active);
   updateEvent(dt, active);
   for (const gm of G.gems) {
     gm.t += dt; if (gm.t > (gm.type === 'wish' ? 7 : 10)) gm.dead = true;
@@ -2400,7 +2733,7 @@ function drawGem(g, gm) {
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 40, 0, TAU); g.fill();
     g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([5, 6]); g.lineDashOffset = -gm.t * 20;
     g.beginPath(); g.arc(0, 0, 26, 0, TAU); g.stroke(); g.setLineDash([]);
-    drawGiftIcon(g, gm.key, pulse, gm.t);
+    drawSeasonWrap(g, gm.key, pulse, gm.t);
     g.restore(); return;
   }
   if (gm.type === 'charge') {
@@ -2423,6 +2756,7 @@ function drawGem(g, gm) {
   }
   const gr = g.createRadialGradient(0, 0, 2, 0, 0, 34); gr.addColorStop(0, 'rgba(255,230,120,.8)'); gr.addColorStop(1, 'rgba(255,230,120,0)');
   g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 34, 0, TAU); g.fill();
+  if (SEASON) { drawSeasonTreat(g, pulse, gm.t); g.restore(); return; }
   g.scale(pulse, pulse); g.rotate(gm.t);
   g.fillStyle = '#ffd23f'; g.strokeStyle = '#fff6c8'; g.lineWidth = 2;
   star(g, 0, 0, 14, 8, .6, 0); g.fill(); g.stroke();
@@ -2515,11 +2849,13 @@ function drawBattle(dt) {
   for (const tz of G.tosses) {
     const u = tz.t / tz.dur, x = tz.x0 + (tz.x1 - tz.x0) * u, gy = tz.y0 + (tz.y1 - tz.y0) * u, h = Math.sin(u * Math.PI) * 120;
     g.fillStyle = 'rgba(15,5,35,.25)'; g.beginPath(); g.ellipse(x, gy + 6, 14 * (1 - u * .3), 6, 0, 0, TAU); g.fill();
-    g.save(); g.translate(x, gy - h); g.rotate(u * 9); drawGiftIcon(g, tz.key, .9 + Math.sin(u * Math.PI) * .4, T); g.restore();
+    g.save(); g.translate(x, gy - h); g.rotate(u * 9); drawSeasonWrap(g, tz.key, .9 + Math.sin(u * Math.PI) * .4, T); g.restore();
   }
   drawFx(g);
   { const th = THEMES[G.theme]; drawClouds(g, dt, true, th.cloud, th.cloudBoost || 1); }
   drawEventOver(g);
+  drawSeasonFx(g);
+  if (G.cat) drawBroomCat(g, G.cat.x, G.cat.y, G.cat.dir, G.cat.t);
   // cheering spectators fly along the edge of the arena
   for (const f of G.fans) {
     drawDragon(g, CLANS[f.key], f.x, f.y, f.dir > 0 ? 0 : Math.PI, .6, f.t * 1.3, { fast: true });
@@ -2577,10 +2913,11 @@ function drawMenu(dt) {
     const a = T * .35 + i * TAU / 5, rx = 380, ry = 200;
     const x = W / 2 + Math.cos(a) * rx, y = H / 2 + 20 + Math.sin(a) * ry;
     const tang = Math.atan2(Math.cos(a) * ry, -Math.sin(a) * rx);
-    drawDragon(g, CLANS[k], x, y, tang, .75, T + i, { shadow: true });
+    drawDragon(g, seasonalLook(k, i), x, y, tang, .75, T + i, { shadow: true });
   });
   drawFx(g);
   drawClouds(g, dt, true, preview ? THEMES[preview].cloud : undefined, preview && THEMES[preview].cloudBoost || 1);
+  menuCat(g, dt); drawSeasonFx(g);
 }
 
 let crownDragons = [];
@@ -2591,6 +2928,7 @@ function drawCrown(dt) {
   const g = ctx, c = CROWN; c.t += dt;
   const px = W / 2, py = 250 + Math.sin(T * 1.5) * 6, headY = py - 27 * 2.6;
   g.drawImage(bg, 0, 0);
+  if (SEASON) drawSeasonSky(g);
   drawClouds(g, dt, false);
   const glowA = c.landed ? .55 : .3;
   const sun = g.createRadialGradient(px, 250, 20, px, 250, 300);
@@ -2604,7 +2942,7 @@ function drawCrown(dt) {
   // everyone else: watching, then bowing once the crown lands
   for (const cd of crownDragons) {
     const bow = c.landed ? Math.min(1, (c.t - 3) * 2) : 0;
-    drawDragon(g, CLANS[cd.key], cd.x, cd.y + bow * 6, cd.ang + (c.landed ? Math.sin(T * 2 + cd.x) * .06 : 0), .8 - bow * .08, T * .5 + cd.x, { shadow: true });
+    drawDragon(g, seasonalLook(cd.key, cd.x), cd.x, cd.y + bow * 6, cd.ang + (c.landed ? Math.sin(T * 2 + cd.x) * .06 : 0), .8 - bow * .08, T * .5 + cd.x, { shadow: true });
   }
   // the old Queen (revealed as her clan) flies down carrying the crown, then bows too
   const qk = c.queenKey;
@@ -2634,14 +2972,15 @@ function drawCrown(dt) {
     c.fwT -= dt;
     if (c.fwT <= 0) {
       c.fwT = rand(.25, .5);
-      const fx = rand(80, W - 80), fy = rand(40, 260), col = pick(['#ffd166', '#ff5d8f', '#7ce8ff', '#b6f26b', '#c9a7ff', '#ff8c42']);
+      const fx = rand(80, W - 80), fy = rand(40, 260), col = pick(seasonPalette());
       for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, sp = rand(120, 200); P.push({ x: fx, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1, max: 1.1, color: col, size: 2.6, type: i % 3 ? 'dot' : 'star', rot: 0, vr: 2, g: 90 }); }
       ring(fx, fy, col, 60); tone(rand(250, 420), .12, 'triangle', .025);
     }
-    if (Math.random() < .5) P.push({ x: rand(0, W), y: -10, vx: rand(-30, 30), vy: rand(60, 120), life: 4, max: 4, color: pick(['#ffd166', '#ff8c42', '#7ce8ff', '#ff5d8f', '#b6f26b', '#c9a7ff']), size: 4, type: 'confetti', rot: rand(0, 6), vr: rand(-6, 6), g: 30 });
+    if (Math.random() < .5) P.push({ x: rand(0, W), y: -10, vx: rand(-30, 30), vy: rand(60, 120), life: 4, max: 4, color: pick(seasonPalette()), size: 4, type: 'confetti', rot: rand(0, 6), vr: rand(-6, 6), g: 30 });
   }
   drawFx(g);
   drawClouds(g, dt, true);
+  menuCat(g, dt); drawSeasonFx(g);
   if (c.flash > 0) { g.fillStyle = `rgba(255,250,220,${c.flash * .7})`; g.fillRect(0, 0, W, H); c.flash = Math.max(0, c.flash - dt * 2.5); }
   if (!c.panel && c.t > 4.8) { c.panel = true; show('crown'); }
 }
@@ -2750,6 +3089,7 @@ function updateIntro(dt) {
 function drawIntro(dt) {
   const g = ctx, i = INTRO.i, t = INTRO.t;
   g.drawImage(bg, 0, 0);
+  if (SEASON) drawSeasonSky(g);
   drawClouds(g, dt, false);
   const art = skyreachArt, ax = W / 2 - art.w / 2, ay = 110 + Math.sin(T * .8) * 4;
   g.globalAlpha = i === 3 ? .45 : 1; // dim the castle while the crown shines
@@ -2780,6 +3120,7 @@ function drawIntro(dt) {
   }
   drawFx(g);
   drawClouds(g, dt, true);
+  drawSeasonFx(g);
 }
 
 /* ---------------- Dragon customizer (looks are saved per clan on this device) ---------------- */
@@ -2787,6 +3128,15 @@ const COLORS = ['clan', '#e8573a', '#ff9a3c', '#ffd23f', '#7ed957', '#2e9e5b', '
 const HORNS = [['classic', 'Classic'], ['curly', 'Curly'], ['unicorn', 'Unicorn'], ['antlers', 'Antlers']];
 const PATTERNS = [['', 'None'], ['spots', 'Spots'], ['stripes', 'Stripes'], ['stars', 'Stars']];
 const ACCS = [['', 'None'], ['scarf', 'Scarf'], ['flowers', 'Flower crown'], ['bow', 'Bow'], ['starclip', 'Star clip'], ['shades', 'Sunglasses']];
+const SEASON_ACCS = {
+  christmas: [['santa', 'Santa hat'], ['elfhat', 'Elf hat'], ['bells', 'Jingle bells']],
+  thanksgiving: [['leafcrown', 'Leaf crown'], ['autumnscarf', 'Autumn scarf']],
+  halloween: [['witch', 'Witch hat'], ['pumpkinhat', 'Pumpkin hat'], ['cape', 'Cape'], ['ghost', 'Ghost sheet'], ['catears', 'Cat ears']]
+};
+const ALL_ACCS = [...ACCS, ...Object.values(SEASON_ACCS).flat()];
+// the season's costumes show up as extra choices (a costume you already picked stays listed)
+function accOptions(cur) { const list = [...ACCS, ...(SEASON ? SEASON_ACCS[SEASON] : [])]; const keep = ALL_ACCS.find(a => a[0] === cur); return keep && !list.includes(keep) ? [...list, keep] : list; }
+function patternOptions(cur) { const list = [...PATTERNS, ...(SEASON === 'christmas' || cur === 'sweater' ? [['sweater', 'Holiday sweater']] : [])]; return list; }
 const defaultLook = () => ({ body: 'clan', wing: 'clan', horns: 'classic', pattern: '', acc: '' });
 let LOOKS = {};
 try { LOOKS = JSON.parse(localStorage.getItem('skyfire-looks') || '{}') || {}; } catch (e) {}
@@ -2825,7 +3175,7 @@ function buildCustomizer() {
     $(id).querySelectorAll('button').forEach(b => b.onclick = () => setLook(field, b.dataset.v));
   };
   swatches('cuBody', 'body'); swatches('cuWing', 'wing');
-  chips('cuHorns', 'horns', HORNS); chips('cuPattern', 'pattern', PATTERNS); chips('cuAcc', 'acc', ACCS);
+  chips('cuHorns', 'horns', HORNS); chips('cuPattern', 'pattern', patternOptions(look.pattern)); chips('cuAcc', 'acc', accOptions(look.acc));
   $('cuTitle').textContent = `${$('nameIn').value || base.hero} the ${base.name}`;
 }
 function drawCustomPreview() {
@@ -2839,7 +3189,7 @@ $('cuDone').onclick = () => { SFX.click(); show('select'); };
 $('cuReset').onclick = () => { SFX.click(); delete LOOKS[cuKey]; saveLooks(); buildCustomizer(); };
 $('cuRandom').onclick = () => {
   SFX.click();
-  LOOKS[cuKey] = { body: pick(COLORS), wing: pick(COLORS), horns: pick(HORNS)[0], pattern: pick(PATTERNS)[0], acc: pick(ACCS)[0] };
+  LOOKS[cuKey] = { body: pick(COLORS), wing: pick(COLORS), horns: pick(HORNS)[0], pattern: pick(patternOptions())[0], acc: pick(accOptions())[0] };
   saveLooks(); buildCustomizer(); burst(W / 2, H / 2, '#ffd166', 1, 10);
 };
 
@@ -2899,7 +3249,7 @@ function showResult() {
   const won = G.over.winner.isPlayer, k = save.opponents[save.round];
   if (won) {
     $('resTitle').textContent = save.round === 4 ? 'You passed the Queen\'s Trial!' : 'Trial Won!';
-    $('resText').textContent = `${rivalName(save.round)}: "${rivalLine(save.round, 'concede')}"`;
+    $('resText').textContent = `${rivalName(save.round)}: "${rivalLine(save.round, 'concede')}${SEASON === 'thanksgiving' ? ' ' + pick(THANKFUL) : ''}"`;
     $('resNext').textContent = save.round === 4 ? 'Claim the Crown' : 'Next Trial';
   } else {
     $('resTitle').textContent = 'So close!';
@@ -2964,11 +3314,27 @@ $('btnResume').onclick = () => { SFX.click(); togglePause(); };
 $('btnQuit').onclick = () => { SFX.click(); toTitle(); };
 $('btnAgain').onclick = () => { SFX.click(); toTitle(); };
 
+/* ---- season picker on the title screen: Auto (by date), Off, or any season ---- */
+function refreshSeasonUI() {
+  const tag = $('seasonTag'), btn = $('btnSeason'); if (!tag || !btn) return;
+  tag.textContent = SEASON ? `${SEASONS[SEASON].icon} ${SEASONS[SEASON].name} ${SEASONS[SEASON].icon}` : '';
+  btn.textContent = 'Season: ' + (seasonPref === 'auto' ? `Auto${SEASON ? ' (' + SEASONS[SEASON].icon + ' ' + SEASONS[SEASON].name + ')' : ''}`
+    : seasonPref === 'off' ? 'Off' : `${SEASONS[seasonPref].icon} ${SEASONS[seasonPref].name}`);
+}
+$('btnSeason').onclick = () => {
+  SFX.click();
+  seasonPref = SEASON_ORDER[(SEASON_ORDER.indexOf(seasonPref) + 1) % SEASON_ORDER.length];
+  try { localStorage.setItem('skyfire-season', seasonPref); } catch (e) {}
+  applySeason();
+};
+applySeason();
+
 /* ---------------- Main loop ---------------- */
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now; T += dt;
   try {
+    if (!(mode === 'battle' && paused)) updateSeason(dt);
     if (mode === 'battle' && G) {
       if (!paused) { update(dt); updateFx(dt); }
       drawBattle(paused ? 0 : dt);
@@ -2980,7 +3346,7 @@ function frame(now) {
     if ($('custom').classList.contains('show')) drawCustomPreview();
     syncTouch();
     // battle music while flying (it keeps going through the "bows!" moment), calm theme everywhere else
-    const tune = !(mode === 'battle' && G && !(G.over && G.over.shown)) ? 'menu'
+    const tune = !(mode === 'battle' && G && !(G.over && G.over.shown)) ? (SEASON === 'christmas' ? 'menu_xmas' : 'menu')
       : G.queen ? 'arena_castle' : TRACKS['arena_' + G.theme] ? 'arena_' + G.theme : 'battle';
     Music.want(tune, paused);
     $('toggles').classList.toggle('hide', mode === 'battle' && !paused && !(G && G.over && G.over.shown));
