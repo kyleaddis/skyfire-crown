@@ -47,9 +47,9 @@ button:disabled{filter:grayscale(1);opacity:.5;cursor:default;transform:none}
 .logo{font-size:92px;font-weight:700;line-height:.9;color:var(--gold);letter-spacing:2px;
   text-shadow:0 5px 0 #b2541b,0 10px 30px rgba(255,120,40,.6)}
 .logo span{display:block;font-size:64px;color:#fff3d1}
-.holidayGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
-button.hcard{background:rgba(255,255,255,.07);border:3px solid rgba(255,255,255,.15);border-radius:16px;padding:12px 6px;color:#fff;box-shadow:none;font-size:15px;line-height:1.25}
-button.hcard .ic{font-size:40px;display:block;margin-bottom:4px}
+.holidayGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+button.hcard{background:rgba(255,255,255,.07);border:3px solid rgba(255,255,255,.15);border-radius:16px;padding:8px 6px;color:#fff;box-shadow:none;font-size:15px;line-height:1.25}
+button.hcard .ic{font-size:32px;display:block;margin-bottom:2px}
 button.hcard .when{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:3px}
 button.hcard.sel{border-color:var(--gold);background:rgba(255,209,102,.18);box-shadow:0 0 18px rgba(255,209,102,.45)}
 .seasonTag{font-size:24px;font-weight:700;color:#fff3d1;margin-top:10px;text-shadow:0 2px 8px rgba(0,0,0,.7);min-height:6px}
@@ -425,17 +425,32 @@ const QUEEN_NAMES = { ember: 'Ignara', tide: 'Marisol', storm: 'Aerwyn', glimmer
 const queenTitle = key => `Queen ${QUEEN_NAMES[key] || 'of Skyreach'}`;
 const queenLine = (key, which) => LINES.queen[which].replace('{clan}', CLANS[key].name).replace('{name}', queenTitle(key));
 
-/* ---------------- Seasons: Christmas, Thanksgiving, Halloween (automatic by date, or picked on the title screen) ---------------- */
+/* ---------------- Seasons: Valentine's, Easter, Fourth of July, Halloween, Thanksgiving, Christmas (automatic by date, or picked on the title screen) ---------------- */
 const SEASONS = {
   christmas:    { name: 'Winterfrost', icon: '🎄', words: ['Jingle!', 'Ho ho!', 'Brrr!', 'Fa-la-la!'], palette: ['#ffffff', '#9fd8ff', '#e8443a', '#5fbf4a', '#ffd23f'] },
   thanksgiving: { name: 'Harvest Festival', icon: '🦃', words: ['Gobble!', 'Crunch!', 'Yum!'], palette: ['#ffb347', '#e8572a', '#ffd23f', '#c94a1e', '#a8452a'] },
-  halloween:    { name: 'Spooky Skies', icon: '🎃', words: ['Boo!', 'Eek!', 'Trick or treat!', 'Spooky!'], palette: ['#ff8c1a', '#b48cff', '#7cff6b', '#ffd23f'] }
+  halloween:    { name: 'Spooky Skies', icon: '🎃', words: ['Boo!', 'Eek!', 'Trick or treat!', 'Spooky!'], palette: ['#ff8c1a', '#b48cff', '#7cff6b', '#ffd23f'] },
+  valentine:    { name: 'Sweetheart Skies', icon: '💝', words: ['Sweet!', 'Aww!', 'Be mine!', 'Hugs!', 'XOXO!'], palette: ['#ff5d8f', '#ff9ec7', '#ffffff', '#e8243a', '#ffd1e3'] },
+  easter:       { name: 'Spring Hop', icon: '🐰', words: ['Hop!', 'Egg-cellent!', 'Cheep!', 'Boing!'], palette: ['#ffb3d1', '#9fd8ff', '#fff08a', '#b8f0a0', '#d9b8ff'] },
+  july4:        { name: 'Firework Festival', icon: '🎆', words: ['Boom!', 'Pop!', 'Sparkle!', 'Woo-hoo!'], palette: ['#ff3b4a', '#ffffff', '#4a7bff', '#ffd23f'] }
 };
-const SEASON_ORDER = ['auto', 'off', 'christmas', 'thanksgiving', 'halloween'];
-const SEASON_RIVAL_ACCS = { christmas: ['santa', 'elfhat', 'bells'], thanksgiving: ['leafcrown', 'autumnscarf'], halloween: ['witch', 'pumpkinhat', 'cape', 'ghost', 'catears'] };
+const SEASON_ORDER = ['auto', 'off', 'valentine', 'easter', 'july4', 'halloween', 'thanksgiving', 'christmas'];
+const SEASON_RIVAL_ACCS = { christmas: ['santa', 'elfhat', 'bells'], thanksgiving: ['leafcrown', 'autumnscarf'], halloween: ['witch', 'pumpkinhat', 'cape', 'ghost', 'catears'],
+  valentine: ['heartband', 'rosecrown', 'cupidwings'], easter: ['bunnyears', 'eggshell'], july4: ['tophat', 'starshades', 'flagcape'] };
 const THANKFUL = ["I'm thankful for a rival as good as you!", "I'm thankful for friends who help me fly better!", "I'm thankful for sunny skies and good company!", "I'm thankful we got to fly together today!"];
+const VALENTINES = ["Here's a valentine for the best flier in Skyreach!", "Will you be my flying buddy? Happy Valentine's Day!", "You're sweeter than a candy heart. Well flown!", "Roses are red, skies are blue, nobody flies quite like you!"];
+function easterDate(y) { // Easter Sunday (Gregorian calendar)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
 function autoSeason(d = new Date()) {
   const m = d.getMonth(), day = d.getDate();
+  if (m === 1 && day <= 15) return 'valentine';           // February 1-15
+  const days = Math.round((new Date(d.getFullYear(), m, day) - easterDate(d.getFullYear())) / 864e5);
+  if (days >= -14 && days <= 1) return 'easter';          // two weeks before Easter Sunday, through Easter Monday
+  if ((m === 5 && day >= 27) || (m === 6 && day <= 6)) return 'july4'; // June 27 to July 6
   if (m === 9) return 'halloween';                       // October
   if (m === 10) return 'thanksgiving';                   // November
   if (m === 11 || (m === 0 && day <= 6)) return 'christmas'; // December to early January
@@ -459,26 +474,37 @@ function updateSeason(dt) {
   const chance = r => Math.random() < r * dt;
   if (SEASON === 'christmas' && chance(30)) SEA.push({ k: 'snow', x: rand(-20, W), y: -10, vx: rand(5, 25), vy: rand(30, 70), s: rand(1.2, 3.2), ph: rand(0, 6), life: 30 });
   if (SEASON === 'thanksgiving' && chance(5)) SEA.push({ k: 'leaf', x: rand(-50, W), y: -12, vx: rand(15, 45), vy: rand(30, 60), s: rand(4, 7), ph: rand(0, 6), life: 30, col: pick(['#e8572a', '#f2a03a', '#c94a1e', '#e8c23a', '#a8452a']) });
+  if (SEASON === 'valentine' && chance(3)) SEA.push({ k: 'heart', x: rand(0, W), y: H + 12, vx: rand(-8, 8), vy: rand(-25, -50), s: rand(4, 8), ph: rand(0, 6), life: 30, col: pick(['#ff5d8f', '#ff9ec7', '#e8243a', '#ffc2d9']) });
+  if (SEASON === 'easter') {
+    if (chance(3)) SEA.push({ k: 'leaf', x: rand(-50, W), y: -12, vx: rand(10, 30), vy: rand(25, 45), s: rand(3, 5), ph: rand(0, 6), life: 30, col: pick(['#ffb3d1', '#fff08a', '#ffffff', '#d9b8ff']) });
+    if (chance(.35)) { const dir = Math.random() < .5 ? 1 : -1; SEA.push({ k: 'fly', x: dir > 0 ? -20 : W + 20, y: rand(60, H - 80), vx: dir * rand(40, 70), vy: 0, s: rand(5, 7), ph: rand(0, 6), life: 30, col: pick(['#ffb3d1', '#9fd8ff', '#fff08a', '#d9b8ff']) }); }
+  }
+  if (SEASON === 'july4' && chance(.45)) SEA.push({ k: 'rocket', x: rand(60, W - 60), y: H + 10, vx: rand(-15, 15), vy: rand(-260, -330), s: 2, ph: 0, life: rand(1.1, 1.6), col: pick(SEASONS.july4.palette) });
   if (SEASON === 'halloween') {
     if (chance(.5)) { const dir = Math.random() < .5 ? 1 : -1; SEA.push({ k: 'bat', x: dir > 0 ? -20 : W + 20, y: rand(40, H * .6), vx: dir * rand(90, 150), vy: 0, s: rand(5, 8), ph: rand(0, 6), life: 20 }); }
     if (chance(1.5)) SEA.push({ k: 'wisp', x: rand(0, W), y: H + 10, vx: rand(-10, 10), vy: rand(-20, -40), s: rand(1.5, 3), ph: rand(0, 6), life: 25 });
   }
+  const bursts = [];
   for (const a of SEA) {
     a.life -= dt; a.ph += dt;
+    if (a.k === 'rocket' && a.life <= 0) bursts.push(a); // a firework pops into sparks
+    if (a.k === 'spark') { a.vy += 60 * dt; a.vx *= 1 - dt * 1.2; a.vy *= 1 - dt * 1.2; }
     a.x += (a.vx + Math.sin(a.ph * 1.5) * (a.k === 'snow' ? 12 : a.k === 'leaf' ? 25 : 0)) * dt;
-    a.y += (a.vy + (a.k === 'bat' ? Math.sin(a.ph * 4) * 40 : 0)) * dt;
+    a.y += (a.vy + (a.k === 'bat' ? Math.sin(a.ph * 4) * 40 : a.k === 'fly' ? Math.sin(a.ph * 3) * 30 : 0)) * dt;
     if (a.y > H + 20 || a.y < -30 || a.x < -60 || a.x > W + 60) a.life = 0;
   }
+  for (const r of bursts) for (let i = 0; i < 26; i++) { const an = i / 26 * TAU, sp = rand(70, 120);
+    SEA.push({ k: 'spark', x: r.x, y: r.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, s: 2, ph: 0, life: 1.3, col: i % 3 ? r.col : '#ffffff' }); }
   SEA = SEA.filter(a => a.life > 0);
   if (SEA.length > 400) SEA.splice(0, SEA.length - 400);
 }
 // the witch's black cat also flies past on the title screen and at the crowning
 const MCAT = { on: false, wait: 3, x: 0, y: 0, dir: 1, t: 0 };
 function menuCat(g, dt) {
-  if (SEASON !== 'halloween') return;
+  if (!VISITORS[SEASON]) return;
   if (!MCAT.on) { MCAT.wait -= dt; if (MCAT.wait <= 0) Object.assign(MCAT, { on: true, dir: Math.random() < .5 ? 1 : -1, y: rand(70, 230), t: 0 }, { x: 0 }), MCAT.x = MCAT.dir > 0 ? -70 : W + 70; return; }
   MCAT.t += dt; MCAT.x += MCAT.dir * 170 * dt;
-  drawBroomCat(g, MCAT.x, MCAT.y, MCAT.dir, MCAT.t);
+  drawVisitor(g, MCAT.x, MCAT.y, MCAT.dir, MCAT.t);
   if (MCAT.x < -90 || MCAT.x > W + 90) { MCAT.on = false; MCAT.wait = rand(6, 10); }
 }
 const TRIALS = ['Trial of Courage','Trial of Speed','Trial of Wisdom','Trial of Heart',"The Queen's Trial"];
@@ -715,6 +741,9 @@ const Music = {
     if (SEASON === 'christmas' && !(b & 1)) drum('jingle', t);                                       // sleigh bells
     if (SEASON === 'halloween' && (b === 0 || b === 3 || b === 6)) mnote(ch[b % 3] + 24, t, spb * .45, 'triangle', .02); // xylophone "bones"
     if (SEASON === 'thanksgiving' && m) mnote(m, t, spb * Math.max(1, len) * .95, 'sawtooth', .01, .06);          // soft fiddle
+    if (SEASON === 'valentine' && m) mnote(m + 4, t, spb * Math.max(1, len) * .9, 'sine', .022, .04);            // sweet harmony above the tune
+    if (SEASON === 'easter' && (b === 1 || b === 5)) mnote(ch[(b >> 2) + 1] + 24, t, spb * .25, 'sine', .028);     // hoppy plucks
+    if (SEASON === 'july4') { if (b === 7) { drum('snare', t + spb * .5); drum('snare', t + spb * .75); } if (m) mnote(m + 12, t, spb * Math.max(1, len) * .8, 'square', .007); } // marching snare + fife
   }
 };
 const SFX = {
@@ -728,6 +757,8 @@ const SFX = {
   toss:  () => tone(400, .3, 'sine', .05, 500),
   thud:  () => tone(150, .12, 'sine', .06, -70),
   meow:  () => { tone(700, .12, 'triangle', .05, 250); tone(900, .25, 'triangle', .04, -450, .1); },
+  chirp: () => [1800, 2200, 1900].forEach((f, i) => tone(f, .07, 'sine', .035, 400, i * .08)),
+  kaw:   () => { tone(600, .18, 'sawtooth', .025, -250); tone(560, .22, 'sawtooth', .02, -300, .2); },
   event: () => [392, 523, 659, 784].forEach((f, i) => tone(f, .18, 'triangle', .05, 0, i * .08)),
   geyser: () => { tone(90, .6, 'sawtooth', .04, 200); tone(300, .4, 'sine', .04, 400, .05); },
   boing: () => tone(220, .25, 'sine', .07, 500),
@@ -1148,6 +1179,12 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
     if (c.pattern === 'spots') for (const [px, py, pr] of [[-9, 5, 3.2], [3, -6, 2.8], [10, 4, 2.4], [-4, -4, 2]]) { g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill(); }
     if (c.pattern === 'stripes') { g.lineWidth = 2.6; for (const px of [-11, -4, 3, 10]) { g.beginPath(); g.moveTo(px - 2, -12); g.quadraticCurveTo(px + 2, 0, px - 2, 12); g.stroke(); } }
     if (c.pattern === 'stars') for (const [px, py] of [[-8, 5], [4, -5], [10, 5]]) { star(g, px, py, 3.4, 5, .45, 0); g.fill(); }
+    if (c.pattern === 'hearts') for (const [px, py, pr] of [[-9, 4, 3.4], [3, -5, 3], [10, 4, 2.6]]) { heart(g, px, py, pr); g.fill(); }
+    if (c.pattern === 'zigzag') { g.lineWidth = 2.4; for (const yy of [-5, 5]) { g.beginPath(); for (let xx = -20; xx <= 20; xx += 4) g.lineTo(xx, yy + ((xx / 4) % 2 ? 2.5 : -2.5)); g.stroke(); } }
+    if (c.pattern === 'flag') {
+      g.fillStyle = '#ffffff'; g.fillRect(-20, -12, 40, 24); g.fillStyle = '#e8243a'; for (let yy = -12; yy < 12; yy += 6) g.fillRect(-20, yy, 40, 3);
+      g.fillStyle = '#2a4aa8'; g.fillRect(-20, -12, 18, 12); g.fillStyle = '#ffffff'; for (const [px, py] of [[-15, -8], [-8, -8], [-11.5, -4]]) { star(g, px, py, 1.8, 5, .45, 0); g.fill(); }
+    }
     if (c.pattern === 'sweater') { // cozy holiday sweater
       g.fillStyle = '#d12b3a'; g.fillRect(-20, -12, 40, 24);
       g.strokeStyle = '#ffffff'; g.lineWidth = 1.6;
@@ -1316,6 +1353,53 @@ function drawDragon(g, c, x, y, ang, s, t, o = {}) {
       g.fillStyle = '#2a1f45'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(31, 5 * sd, 2.4, 3, 0, 0, TAU); g.fill(); }
       break;
     }
+    case 'heartband':
+      g.strokeStyle = '#e8437a'; g.lineWidth = 2; g.beginPath(); g.ellipse(22, 0, 3, 9, 0, 0, TAU); g.stroke();
+      for (const sd of [-1, 1]) { const w = Math.sin(t * 4 + sd) * 1.5; g.strokeStyle = '#e8437a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(22, 7 * sd); g.lineTo(15 + w, 15 * sd); g.stroke();
+        g.fillStyle = '#ff5d8f'; heart(g, 15 + w, 16 * sd, 3.6); g.fill(); }
+      break;
+    case 'rosecrown':
+      for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; g.fillStyle = i % 2 ? '#3f8a3a' : '#e8243a';
+        g.beginPath(); g.arc(25 + Math.cos(a) * 10, Math.sin(a) * 9.5, i % 2 ? 2.4 : 3.4, 0, TAU); g.fill(); }
+      g.fillStyle = '#ff9ec7'; for (let i = 0; i < 7; i += 2) { const a = i / 7 * TAU; g.beginPath(); g.arc(25 + Math.cos(a) * 10, Math.sin(a) * 9.5, 1.3, 0, TAU); g.fill(); }
+      break;
+    case 'cupidwings':
+      for (const sd of [-1, 1]) { const f = Math.sin(t * 7) * 2;
+        g.fillStyle = 'rgba(255,255,255,.95)'; g.strokeStyle = '#ff9ec7'; g.lineWidth = 1;
+        g.beginPath(); g.ellipse(-2, sd * (12 + f), 7, 4, sd * .4, 0, TAU); g.fill(); g.stroke();
+        g.beginPath(); g.ellipse(-8, sd * (13 + f), 5, 3, sd * .6, 0, TAU); g.fill(); g.stroke(); }
+      g.fillStyle = '#ff5d8f'; heart(g, -2, 0, 3.4); g.fill();
+      break;
+    case 'bunnyears':
+      for (const sd of [-1, 1]) { const w = Math.sin(t * 3 + sd) * 1.5;
+        g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(14 + w, 9 * sd, 9, 3.4, sd * .35, 0, TAU); g.fill();
+        g.fillStyle = '#ffb3d1'; g.beginPath(); g.ellipse(14 + w, 9 * sd, 6.5, 1.6, sd * .35, 0, TAU); g.fill(); }
+      break;
+    case 'eggshell': // a hatched eggshell hat
+      g.fillStyle = '#fffbea'; g.strokeStyle = '#d9c9a0'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(16, -8); for (let i = 0; i <= 8; i++) g.lineTo(i % 2 ? 19 : 16, -8 + i * 2); g.lineTo(26, 8); g.quadraticCurveTo(31, 0, 26, -8); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#b8f0a0'; g.beginPath(); g.arc(23, -3, 1.5, 0, TAU); g.fill(); g.fillStyle = '#d9b8ff'; g.beginPath(); g.arc(23, 3, 1.5, 0, TAU); g.fill();
+      break;
+    case 'tophat':
+      g.fillStyle = '#2a4aa8'; g.beginPath(); g.ellipse(21, 0, 9.5, 11, 0, 0, TAU); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(21, 0, 6.5, 0, TAU); g.fill();
+      g.strokeStyle = '#e8243a'; g.lineWidth = 1.8; for (const r2 of [5, 2.6]) { g.beginPath(); g.arc(21, 0, r2, 0, TAU); g.stroke(); }
+      g.fillStyle = '#2a4aa8'; g.beginPath(); g.arc(21, 0, 1.6, 0, TAU); g.fill();
+      g.fillStyle = '#ffffff'; star(g, 14.5, 0, 2.6, 5, .45, 0); g.fill();
+      break;
+    case 'starshades':
+      for (const sd of [-1, 1]) { g.fillStyle = sd > 0 ? '#e8243a' : '#2a4aa8'; star(g, 30, 6.2 * sd, 5.4, 5, .5, 0); g.fill(); }
+      g.strokeStyle = '#ffd23f'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(30, -2); g.lineTo(30, 2); g.stroke();
+      break;
+    case 'flagcape': {
+      const w = Math.sin(t * 6) * 3;
+      g.save(); g.beginPath(); g.moveTo(14, -8); g.quadraticCurveTo(-6, -16 - w, -24, -12 + w); g.quadraticCurveTo(-30, 0, -24, 12 - w); g.quadraticCurveTo(-6, 16 + w, 14, 8); g.closePath();
+      g.fillStyle = '#ffffff'; g.fill(); g.clip();
+      g.fillStyle = '#e8243a'; for (let yy = -16; yy < 16; yy += 6) g.fillRect(-32, yy, 48, 3);
+      g.fillStyle = '#2a4aa8'; g.fillRect(-2, -16, 18, 16); g.fillStyle = '#ffffff'; for (const [px, py] of [[4, -9], [10, -9], [7, -4]]) { star(g, px, py, 1.8, 5, .45, 0); g.fill(); }
+      g.restore();
+      break;
+    }
     case 'catears':
       for (const sd of [-1, 1]) {
         g.fillStyle = '#141018'; g.beginPath(); g.moveTo(24, 4 * sd); g.lineTo(16, 14 * sd); g.lineTo(20, 4 * sd); g.closePath(); g.fill();
@@ -1364,6 +1448,9 @@ function drawCrownTop(g, x, y, r) {
 function drawSeasonSky(g) {
   if (SEASON === 'christmas') { g.fillStyle = 'rgba(210,230,255,.10)'; g.fillRect(0, 0, W, H); }
   if (SEASON === 'thanksgiving') { g.fillStyle = 'rgba(255,150,60,.12)'; g.fillRect(0, 0, W, H); }
+  if (SEASON === 'valentine') { g.fillStyle = 'rgba(255,110,170,.12)'; g.fillRect(0, 0, W, H); }
+  if (SEASON === 'easter') { g.fillStyle = 'rgba(255,245,200,.10)'; g.fillRect(0, 0, W, H); }
+  if (SEASON === 'july4') { g.fillStyle = 'rgba(15,20,70,.28)'; g.fillRect(0, 0, W, H); }
   if (SEASON === 'halloween') { // a friendly night with a big orange moon
     g.fillStyle = 'rgba(30,8,50,.33)'; g.fillRect(0, 0, W, H);
     const mx = 150, my = 95, mg = g.createRadialGradient(mx, my, 20, mx, my, 150);
@@ -1380,6 +1467,10 @@ function drawSeasonFx(g) {
       g.save(); g.translate(a.x, a.y); g.rotate(a.ph * 2); g.fillStyle = a.col; g.beginPath(); g.ellipse(0, 0, a.s, a.s * .55, 0, 0, TAU); g.fill();
       g.strokeStyle = 'rgba(90,40,10,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-a.s, 0); g.lineTo(a.s, 0); g.stroke(); g.restore();
     } else if (a.k === 'bat') drawBat(g, a.x, a.y, a.s, a.ph);
+    else if (a.k === 'heart') { g.save(); g.globalAlpha = .8; g.fillStyle = a.col; heart(g, a.x + Math.sin(a.ph * 2) * 8, a.y, a.s); g.fill(); g.restore(); }
+    else if (a.k === 'fly') drawButterfly(g, a.x, a.y, a.s, a.ph, a.col, a.vx > 0 ? 1 : -1);
+    else if (a.k === 'rocket') { g.fillStyle = 'rgba(255,230,170,.7)'; g.beginPath(); g.arc(a.x, a.y, 2, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,200,120,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(a.x - a.vx * .06, a.y - a.vy * .06); g.stroke(); }
+    else if (a.k === 'spark') { g.save(); g.globalAlpha = Math.min(1, a.life) * .85; g.fillStyle = a.col; g.beginPath(); g.arc(a.x, a.y, 2.4, 0, TAU); g.fill(); g.restore(); }
     else if (a.k === 'wisp') {
       const al = .4 + .3 * Math.sin(a.ph * 3);
       g.fillStyle = `rgba(255,170,70,${al * .3})`; g.beginPath(); g.arc(a.x, a.y, a.s * 4, 0, TAU); g.fill();
@@ -1435,6 +1526,111 @@ function drawGhost(g, x, y, t) { // a friendly little ghost
   g.strokeStyle = '#2a1f45'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 2, 4, .2, Math.PI - .2); g.stroke();
   g.restore();
 }
+function heart(g, x, y, s) { // a heart path centred on x,y
+  g.beginPath(); g.moveTo(x, y + s * .9);
+  g.bezierCurveTo(x - s * 1.6, y - s * .1, x - s * .7, y - s * 1.3, x, y - s * .45);
+  g.bezierCurveTo(x + s * .7, y - s * 1.3, x + s * 1.6, y - s * .1, x, y + s * .9); g.closePath();
+}
+function drawButterfly(g, x, y, s, t, col, dir) {
+  g.save(); g.translate(x, y); g.scale(dir, 1); const f = Math.abs(Math.sin(t * 10)) * .7 + .3;
+  g.fillStyle = col; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(-s * .2, sd * s * .6 * f, s * .7, s * .55 * f, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(s * .35, sd * s * .45 * f, s * .45, s * .4 * f, 0, 0, TAU); g.fill(); }
+  g.fillStyle = '#4a3a5a'; g.beginPath(); g.ellipse(0, 0, s * .6, s * .14, 0, 0, TAU); g.fill();
+  g.restore();
+}
+function paintEgg(g, x, y, r, a, b) { // a pastel egg with a zigzag band
+  g.fillStyle = a; g.beginPath(); g.ellipse(x, y, r * .78, r, 0, 0, TAU); g.fill();
+  g.save(); g.beginPath(); g.ellipse(x, y, r * .78, r, 0, 0, TAU); g.clip();
+  g.strokeStyle = b; g.lineWidth = r * .22; g.beginPath(); for (let i = -4; i <= 4; i++) g.lineTo(x + i * r * .2, y + (i % 2 ? -r * .15 : r * .15)); g.stroke();
+  g.fillStyle = b; for (const xx of [-.35, 0, .35]) { g.beginPath(); g.arc(x + xx * r, y - r * .55, r * .09, 0, TAU); g.fill(); g.beginPath(); g.arc(x + xx * r, y + r * .55, r * .09, 0, TAU); g.fill(); }
+  g.restore();
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(x - r * .3, y - r * .45, r * .14, r * .24, .4, 0, TAU); g.fill();
+}
+const EGG_COLS = [['#ffb3d1', '#ffffff'], ['#9fd8ff', '#fff08a'], ['#fff08a', '#d9b8ff'], ['#b8f0a0', '#ff9ec7'], ['#d9b8ff', '#9fd8ff']];
+function drawHeartBalloons(g, x, y, dir, t) { // a bundle of heart balloons carrying a basket with a little lovebird
+  g.save(); g.translate(x, y + Math.sin(t * 2) * 5); g.scale(dir * 1.3, 1.3);
+  const bl = [[-12, -46, '#ff5d8f'], [6, -54, '#e8243a'], [18, -40, '#ff9ec7'], [-2, -36, '#ffc2d9']];
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1;
+  for (const [bx, by] of bl) { g.beginPath(); g.moveTo(0, -6); g.quadraticCurveTo(bx * .5, by * .5 + Math.sin(t * 3 + bx) * 3, bx, by + 10); g.stroke(); }
+  for (const [bx, by, c] of bl) { g.fillStyle = c; heart(g, bx + Math.sin(t * 2 + bx) * 1.5, by, 11); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(bx - 4, by - 4, 2, 3.5, .5, 0, TAU); g.fill(); }
+  g.fillStyle = '#c98a4a'; g.beginPath(); g.moveTo(-10, -6); g.lineTo(10, -6); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill();
+  g.strokeStyle = '#8a5a30'; g.lineWidth = 1; for (const yy of [-1, 4]) { g.beginPath(); g.moveTo(-9, yy); g.lineTo(9, yy); g.stroke(); }
+  g.fillStyle = '#ff7aa8'; g.beginPath(); g.arc(0, -10, 6, 0, TAU); g.fill(); g.beginPath(); g.arc(5, -15, 4.5, 0, TAU); g.fill(); // lovebird
+  g.fillStyle = '#ffb347'; g.beginPath(); g.moveTo(9, -16); g.lineTo(13, -14.5); g.lineTo(9, -13); g.fill();
+  g.fillStyle = '#2a1f45'; g.beginPath(); g.arc(6.5, -16, 1, 0, TAU); g.fill();
+  g.fillStyle = '#e8437a'; g.beginPath(); g.ellipse(-3, -10, 4, 2.5, -.4 + Math.sin(t * 12) * .4, 0, TAU); g.fill();
+  g.restore();
+}
+function drawEggBalloon(g, x, y, dir, t) { // the Easter bunny in a hot-air balloon painted like an egg
+  g.save(); g.translate(x, y + Math.sin(t * 2) * 5); g.scale(dir * 1.25, 1.25);
+  paintEgg(g, 0, -42, 26, '#ffb3d1', '#9fd8ff');
+  g.strokeStyle = '#8a5a30'; g.lineWidth = 1.2; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 14, -20); g.lineTo(sd * 8, -4); g.stroke(); }
+  for (const sd of [-1, 1]) { g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(sd * 3.5, -17 + Math.sin(t * 5 + sd) * 1, 2.6, 7, sd * .15, 0, TAU); g.fill(); g.fillStyle = '#ffb3d1'; g.beginPath(); g.ellipse(sd * 3.5, -17, 1.2, 5, sd * .15, 0, TAU); g.fill(); }
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0, -7, 6, 0, TAU); g.fill();
+  g.fillStyle = '#2a1f45'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * 2.2 + 1, -8, .9, 0, TAU); g.fill(); }
+  g.fillStyle = '#ff9ec7'; g.beginPath(); g.arc(1.5, -5.5, 1, 0, TAU); g.fill();
+  g.fillStyle = '#b8f0a0'; g.fillRect(-9, -4, 18, 3);
+  g.fillStyle = '#c98a4a'; g.beginPath(); g.moveTo(-9, -2); g.lineTo(9, -2); g.lineTo(7, 9); g.lineTo(-7, 9); g.closePath(); g.fill();
+  g.strokeStyle = '#8a5a30'; g.lineWidth = 1; g.beginPath(); g.moveTo(-8, 3); g.lineTo(8, 3); g.stroke();
+  g.restore();
+}
+function drawEagle(g, x, y, dir, t) { // a friendly cartoon eagle in a striped top hat
+  g.save(); g.translate(x, y + Math.sin(t * 3) * 4); g.scale(dir * 1.3, 1.3); const f = Math.sin(t * 9);
+  g.fillStyle = '#6b4226';
+  g.beginPath(); g.moveTo(-6, -4); g.quadraticCurveTo(-10, -26 - f * 14, 8, -34 - f * 18); g.quadraticCurveTo(6, -18, 6, -4); g.closePath(); g.fill(); // wing
+  g.beginPath(); g.ellipse(0, 0, 16, 8, 0, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(-14, -2); g.lineTo(-26, -6); g.lineTo(-26, 6); g.lineTo(-14, 3); g.closePath(); g.fill(); // tail
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(-14, -2); g.lineTo(-24, -4); g.lineTo(-24, 4); g.lineTo(-14, 2); g.closePath(); g.fill();
+  g.beginPath(); g.arc(15, -5, 7.5, 0, TAU); g.fill();
+  g.fillStyle = '#ffc93a'; g.beginPath(); g.moveTo(21, -7); g.quadraticCurveTo(28, -6, 25, -1); g.lineTo(20, -3); g.closePath(); g.fill();
+  g.fillStyle = '#2a1f45'; g.beginPath(); g.arc(17, -7, 1.3, 0, TAU); g.fill();
+  g.fillStyle = '#ffc93a'; g.fillRect(-2, 6, 2, 4); g.fillRect(4, 6, 2, 4);
+  g.fillStyle = '#2a4aa8'; g.fillRect(9, -14, 13, 2.5); // hat brim
+  g.fillStyle = '#ffffff'; g.fillRect(11, -25, 9, 11);
+  g.fillStyle = '#e8243a'; for (const yy of [-25, -20.5, -16]) g.fillRect(11, yy, 9, 2);
+  g.fillStyle = '#2a4aa8'; g.fillRect(11, -27, 9, 3); g.fillStyle = '#ffffff'; star(g, 15.5, -25.5, 1.6, 5, .45, 0); g.fill();
+  g.restore();
+}
+function drawVisitor(g, x, y, dir, t) {
+  if (SEASON === 'halloween') drawBroomCat(g, x, y, dir, t);
+  else if (SEASON === 'valentine') drawHeartBalloons(g, x, y, dir, t);
+  else if (SEASON === 'easter') drawEggBalloon(g, x, y, dir, t);
+  else if (SEASON === 'july4') drawEagle(g, x, y, dir, t);
+}
+// the holiday visitor who flies across battles dropping treats (Spirit)
+const VISITORS = {
+  halloween: { say: 'Meow!', sfx: 'meow', speed: 210 },
+  valentine: { say: 'Tweet!', sfx: 'chirp', speed: 150 },
+  easter:    { say: 'Hoppy flying!', sfx: 'boing', speed: 150 },
+  july4:     { say: 'Ka-kaw!', sfx: 'kaw', speed: 200 }
+};
+// parades that float through and block breath, like the Halloween ghosts
+const PARADES = {
+  halloween: { icon: '👻', name: 'Ghost Parade!', tip: 'Friendly ghosts float by. They block breath!' },
+  valentine: { icon: '💕', name: 'Heart Balloon Parade!', tip: 'Big heart balloons float by. They block breath!' },
+  easter:    { icon: '🥚', name: 'Giant Egg Roll!', tip: 'Huge painted eggs roll through. They block breath!' },
+  july4:     { icon: '🎈', name: 'Balloon Parade!', tip: 'Red, white and blue balloons drift by. They block breath!' }
+};
+function drawParadeItem(g, x, y, t, i) {
+  if (SEASON === 'valentine') {
+    g.save(); g.translate(x, y + Math.sin(t * 2.5) * 5);
+    g.fillStyle = 'rgba(40,10,40,.18)'; g.beginPath(); g.ellipse(6, 34, 18, 6, 0, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, 18); g.quadraticCurveTo(6, 28, 0, 36); g.stroke();
+    g.fillStyle = ['#ff5d8f', '#e8243a', '#ff9ec7', '#ff7aa8'][i % 4]; heart(g, 0, -2, 22); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(-9, -12, 4, 7, .5, 0, TAU); g.fill();
+    g.restore();
+  } else if (SEASON === 'easter') {
+    g.save(); g.translate(x, y); g.fillStyle = 'rgba(40,30,20,.18)'; g.beginPath(); g.ellipse(4, 26, 20, 6, 0, 0, TAU); g.fill();
+    g.rotate(t * 1.6); const [a, b] = EGG_COLS[i % EGG_COLS.length]; paintEgg(g, 0, 0, 24, a, b); g.restore();
+  } else if (SEASON === 'july4') {
+    g.save(); g.translate(x, y + Math.sin(t * 2) * 4);
+    g.fillStyle = 'rgba(10,10,40,.2)'; g.beginPath(); g.ellipse(6, 34, 18, 6, 0, 0, TAU); g.fill();
+    const cols = i % 2 ? ['#e8243a', '#ffffff'] : ['#2a4aa8', '#ffffff'];
+    for (let k = 0; k < 6; k++) { g.fillStyle = cols[k % 2]; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 23, k / 6 * TAU, (k + 1) / 6 * TAU); g.closePath(); g.fill(); }
+    g.fillStyle = i % 2 ? '#2a4aa8' : '#e8243a'; g.beginPath(); g.arc(0, 0, 7, 0, TAU); g.fill();
+    g.fillStyle = '#ffffff'; star(g, 0, 0, 5, 5, .45, 0); g.fill();
+    g.restore();
+  } else drawGhost(g, x, y, t);
+}
 function drawSeasonTreat(g, s, t) { // Sun Gems become ornaments, golden apples or candy
   g.scale(s, s);
   if (SEASON === 'christmas') {
@@ -1449,6 +1645,18 @@ function drawSeasonTreat(g, s, t) { // Sun Gems become ornaments, golden apples 
     g.strokeStyle = '#6b4a30'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -6); g.lineTo(2, -14); g.stroke();
     g.fillStyle = '#5fbf4a'; g.beginPath(); g.ellipse(7, -12, 6, 3, -.5, 0, TAU); g.fill();
     g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(-7, -1, 3, 4, .4, 0, TAU); g.fill();
+  } else if (SEASON === 'valentine') { // a candy heart
+    g.rotate(Math.sin(t * 2) * .2);
+    g.fillStyle = '#ff9ec7'; heart(g, 0, 1, 14); g.fill(); g.strokeStyle = '#e8437a'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#e8243a'; g.font = '700 7px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BFF', 0, 0);
+  } else if (SEASON === 'easter') { // a painted egg
+    g.rotate(Math.sin(t * 2) * .25); paintEgg(g, 0, 0, 14, '#ffb3d1', '#9fd8ff');
+  } else if (SEASON === 'july4') { // a red, white and blue ice pop
+    g.rotate(Math.sin(t * 2) * .2);
+    g.fillStyle = '#e8c890'; g.fillRect(-2, 8, 4, 10);
+    rr(g, -8, -16, 16, 26, 7); g.save(); g.clip();
+    g.fillStyle = '#e8243a'; g.fillRect(-8, -16, 16, 9); g.fillStyle = '#ffffff'; g.fillRect(-8, -7, 16, 8); g.fillStyle = '#2a4aa8'; g.fillRect(-8, 1, 16, 10);
+    g.restore(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-5, -13, 2.5, 18);
   } else if (SEASON === 'halloween') {
     g.rotate(Math.sin(t * 2) * .3);
     g.fillStyle = '#ff8c1a'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 9, 0); g.lineTo(sd * 20, -8); g.lineTo(sd * 20, 8); g.closePath(); g.fill(); }
@@ -1467,6 +1675,20 @@ function drawSeasonWrap(g, key, s, t) { // fan gifts arrive as presents, harvest
     g.strokeStyle = '#8a5a30'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 14, Math.PI, 0); g.stroke();
     g.fillStyle = '#b07a40'; g.beginPath(); g.moveTo(-16, 0); g.lineTo(16, 0); g.lineTo(12, 14); g.lineTo(-12, 14); g.closePath(); g.fill();
     g.strokeStyle = '#7a5028'; g.lineWidth = 1.2; for (const yy of [4, 9]) { g.beginPath(); g.moveTo(-14, yy); g.lineTo(14, yy); g.stroke(); }
+  } else if (SEASON === 'valentine') { // a heart-shaped box of chocolates
+    g.fillStyle = '#d12b3a'; heart(g, 0, 3, 16); g.fill();
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.beginPath(); g.moveTo(-14, 0); g.lineTo(14, 0); g.stroke();
+    g.fillStyle = '#ffd23f'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 5, -3, 5, 3, sd * .5, 0, TAU); g.fill(); }
+  } else if (SEASON === 'easter') { // a basket full of grass
+    g.strokeStyle = '#c9a0ff'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 14, Math.PI, 0); g.stroke();
+    g.fillStyle = '#7fd36a'; for (let i = -12; i <= 12; i += 4) { g.beginPath(); g.moveTo(i - 2, 2); g.lineTo(i, -5); g.lineTo(i + 2, 2); g.fill(); }
+    g.fillStyle = '#f3d9a8'; g.beginPath(); g.moveTo(-16, 0); g.lineTo(16, 0); g.lineTo(12, 14); g.lineTo(-12, 14); g.closePath(); g.fill();
+    g.strokeStyle = '#c9a0ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-15, 5); g.lineTo(15, 5); g.stroke();
+  } else if (SEASON === 'july4') { // a star-spangled present
+    g.fillStyle = '#ffffff'; g.fillRect(-14, -8, 28, 22);
+    g.fillStyle = '#e8243a'; for (const yy of [-8, 0, 8]) g.fillRect(-14, yy, 28, 4);
+    g.fillStyle = '#2a4aa8'; g.fillRect(-14, -8, 12, 10); g.fillStyle = '#ffffff'; star(g, -8, -3, 3, 5, .45, 0); g.fill();
+    g.fillStyle = '#2a4aa8'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 6, -11, 6, 4, sd * .5, 0, TAU); g.fill(); }
   } else {
     g.fillStyle = '#ff8c1a'; g.beginPath(); g.moveTo(-13, -6); g.lineTo(13, -6); g.lineTo(15, 15); g.lineTo(-15, 15); g.closePath(); g.fill();
     g.fillStyle = '#2a1f45'; g.beginPath(); g.moveTo(-7, 1); g.lineTo(-3, 1); g.lineTo(-5, -3); g.fill(); g.beginPath(); g.moveTo(3, 1); g.lineTo(7, 1); g.lineTo(5, -3); g.fill();
@@ -2096,6 +2318,23 @@ function buildIslandArt(R, kind, themeKey) {
     g.strokeStyle = '#d8b450'; g.lineWidth = 2.5;
     for (const dx of [0, 6, 12]) { g.beginPath(); g.moveTo(R * .35 + dx, -R * .1); g.lineTo(R * .33 + dx, -R * .42); g.stroke(); }
     g.fillStyle = '#ffd23f'; for (const dx of [0, 12]) { g.beginPath(); g.ellipse(R * .34 + dx, -R * .3, 2.5, 6, 0, 0, TAU); g.fill(); }
+  } else if (SEASON === 'valentine') { // roses and little hearts
+    for (let i = 0; i < 4; i++) { const [x, y] = spot(.6); g.fillStyle = ['#ff5d8f', '#e8243a', '#ff9ec7'][i % 3]; heart(g, x, y, R * .07); g.fill(); }
+    for (const [x, y] of [[-R * .35, R * .3], [R * .32, -R * .32]]) {
+      circ(x, y, R * .12, '#3f8a3a'); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; circ(x + Math.cos(a) * R * .06, y + Math.sin(a) * R * .06, R * .055, '#e8243a'); }
+      circ(x, y, R * .04, '#a8102a'); }
+  } else if (SEASON === 'easter') { // painted eggs hidden in the grass
+    for (let i = 0; i < 4; i++) { const [x, y] = spot(.6), [a, b] = EGG_COLS[i % EGG_COLS.length]; paintEgg(g, x, y, R * .085, a, b); }
+    for (let i = 0; i < 5; i++) { const [x, y] = spot(.7); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; circ(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6, 2, '#ffffff'); } circ(x, y, 1.6, '#ffd23f'); }
+  } else if (SEASON === 'july4') { // a picnic blanket and little flags
+    const bx = -R * .3, by = R * .22; g.save(); g.translate(bx, by); g.rotate(-.3);
+    g.fillStyle = '#ffffff'; g.fillRect(-R * .16, -R * .12, R * .32, R * .24);
+    g.fillStyle = 'rgba(232,36,58,.75)'; for (let k = -2; k < 2; k++) { g.fillRect(k * R * .08, -R * .12, R * .04, R * .24); g.fillRect(-R * .16, k * R * .06, R * .32, R * .03); }
+    g.restore();
+    for (const [x, y] of [[R * .3, -R * .35], [R * .42, -R * .1], [-R * .05, -R * .45]]) {
+      g.strokeStyle = '#6b4a30'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 14); g.stroke();
+      g.fillStyle = '#ffffff'; g.fillRect(x, y - 14, 12, 8); g.fillStyle = '#e8243a'; for (const yy of [0, 3, 6]) g.fillRect(x, y - 14 + yy, 12, 1.4);
+      g.fillStyle = '#2a4aa8'; g.fillRect(x, y - 14, 5, 4); }
   } else if (SEASON === 'halloween') { // smiling jack-o'-lanterns and candy corn
     g.save(); g.shadowColor = '#ffb347'; g.shadowBlur = 10;
     pumpkin(-R * .35, R * .3, R * .14, true); pumpkin(R * .35, -R * .3, R * .1, true);
@@ -2198,8 +2437,8 @@ function pushFromCircle(d, cx, cy, r) {
 const whaleParts = wh => [[wh.x + wh.dir * 28, wh.y, 40], [wh.x - wh.dir * 22, wh.y, 36], [wh.x - wh.dir * 62, wh.y, 22]];
 
 function startEvent() {
-  const k = SEASON === 'halloween' && Math.random() < .45 ? 'ghosts' : G.theme, ev = { k, t: 0, dur: 9 };
-  G.banner = { ...EVENTS[k], t: 3 };
+  const k = PARADES[SEASON] && Math.random() < .4 ? 'ghosts' : G.theme, ev = { k, t: 0, dur: 9 };
+  G.banner = { ...(k === 'ghosts' ? PARADES[SEASON] : EVENTS[k]), t: 3 };
   SFX.event();
   switch (k) {
     case 'ember': ev.dur = 3.4; ev.geysers = [openSpot(120), openSpot(120)].map(([x, y]) => ({ x, y, r: 52 })); break;
@@ -2377,7 +2616,7 @@ function drawEventUnder(g) {
       }
       break;
     case 'tide': drawWhale(g, ev.whale); break;
-    case 'ghosts': for (const gh of ev.ghosts) drawGhost(g, gh.x, gh.y, T + gh.ph); break;
+    case 'ghosts': ev.ghosts.forEach((gh, i) => drawParadeItem(g, gh.x, gh.y, T + gh.ph, i)); break;
     case 'glimmer':
       for (const st of ev.stars) if (!st.landed && ev.t > st.delay - .4) { // twinkle where a star will land
         g.strokeStyle = `rgba(255,246,200,${.4 + .4 * Math.sin(T * 12)})`; g.lineWidth = 2; g.beginPath(); g.arc(st.x1, st.y1, 16, 0, TAU); g.stroke();
@@ -2460,17 +2699,17 @@ function drawBanner(g) {
 
 // Halloween: a black cat on a broomstick zooms across and drops candy (Spirit) for either dragon
 function updateCat(dt, active) {
-  if (SEASON !== 'halloween') return;
+  const V = VISITORS[SEASON]; if (!V) return;
   if (!G.cat) {
     if (active) { G.catT -= dt; if (G.catT <= 0) { const dir = Math.random() < .5 ? 1 : -1;
       G.cat = { x: dir > 0 ? -60 : W + 60, y: rand(MINY + 50, MAXY - 90), dir, t: 0, drops: [rand(250, 420), rand(540, 710)].map(v => dir > 0 ? v : W - v) }; } }
     return;
   }
-  const c = G.cat; c.t += dt; c.x += c.dir * 210 * dt;
+  const c = G.cat; c.t += dt; c.x += c.dir * V.speed * dt;
   c.drops.forEach((dx, i) => {
     if (dx == null || (c.dir > 0 ? c.x < dx : c.x > dx)) return;
     c.drops[i] = null;
-    if (!G.over && !insideIsland(c.x, c.y + 24, 30)) { G.gems.push({ x: c.x, y: c.y + 24, t: 0, type: 'sun' }); floatText(c.x, c.y - 44, 'Meow!', '#ffd166', 18); SFX.meow(); }
+    if (!G.over && !insideIsland(c.x, c.y + 24, 30)) { G.gems.push({ x: c.x, y: c.y + 24, t: 0, type: 'sun' }); floatText(c.x, c.y - 44, V.say, '#ffd166', 18); SFX[V.sfx](); }
   });
   if (c.x < -80 || c.x > W + 80) { G.cat = null; G.catT = rand(15, 21); }
 }
@@ -2872,7 +3111,7 @@ function drawBattle(dt) {
   { const th = THEMES[G.theme]; drawClouds(g, dt, true, th.cloud, th.cloudBoost || 1); }
   drawEventOver(g);
   drawSeasonFx(g);
-  if (G.cat) drawBroomCat(g, G.cat.x, G.cat.y, G.cat.dir, G.cat.t);
+  if (G.cat) drawVisitor(g, G.cat.x, G.cat.y, G.cat.dir, G.cat.t);
   // cheering spectators fly along the edge of the arena
   for (const f of G.fans) {
     drawDragon(g, CLANS[f.key], f.x, f.y, f.dir > 0 ? 0 : Math.PI, .6, f.t * 1.3, { fast: true });
@@ -3148,12 +3387,16 @@ const ACCS = [['', 'None'], ['scarf', 'Scarf'], ['flowers', 'Flower crown'], ['b
 const SEASON_ACCS = {
   christmas: [['santa', 'Santa hat'], ['elfhat', 'Elf hat'], ['bells', 'Jingle bells']],
   thanksgiving: [['leafcrown', 'Leaf crown'], ['autumnscarf', 'Autumn scarf']],
-  halloween: [['witch', 'Witch hat'], ['pumpkinhat', 'Pumpkin hat'], ['cape', 'Cape'], ['ghost', 'Ghost sheet'], ['catears', 'Cat ears']]
+  halloween: [['witch', 'Witch hat'], ['pumpkinhat', 'Pumpkin hat'], ['cape', 'Cape'], ['ghost', 'Ghost sheet'], ['catears', 'Cat ears']],
+  valentine: [['heartband', 'Heart headband'], ['rosecrown', 'Rose crown'], ['cupidwings', 'Cupid wings']],
+  easter: [['bunnyears', 'Bunny ears'], ['eggshell', 'Eggshell hat']],
+  july4: [['tophat', 'Star top hat'], ['starshades', 'Star sunglasses'], ['flagcape', 'Flag cape']]
 };
+const SEASON_PATTERNS = { christmas: [['sweater', 'Holiday sweater']], valentine: [['hearts', 'Hearts']], easter: [['zigzag', 'Egg zigzag']], july4: [['flag', 'Stars & stripes']] };
 const ALL_ACCS = [...ACCS, ...Object.values(SEASON_ACCS).flat()];
 // the season's costumes show up as extra choices (a costume you already picked stays listed)
 function accOptions(cur) { const list = [...ACCS, ...(SEASON ? SEASON_ACCS[SEASON] : [])]; const keep = ALL_ACCS.find(a => a[0] === cur); return keep && !list.includes(keep) ? [...list, keep] : list; }
-function patternOptions(cur) { const list = [...PATTERNS, ...(SEASON === 'christmas' || cur === 'sweater' ? [['sweater', 'Holiday sweater']] : [])]; return list; }
+function patternOptions(cur) { const list = [...PATTERNS, ...(SEASON_PATTERNS[SEASON] || [])], keep = Object.values(SEASON_PATTERNS).flat().find(p => p[0] === cur); return keep && !list.includes(keep) ? [...list, keep] : list; }
 const defaultLook = () => ({ body: 'clan', wing: 'clan', horns: 'classic', pattern: '', acc: '' });
 let LOOKS = {};
 try { LOOKS = JSON.parse(localStorage.getItem('skyfire-looks') || '{}') || {}; } catch (e) {}
@@ -3266,7 +3509,7 @@ function showResult() {
   const won = G.over.winner.isPlayer, k = save.opponents[save.round];
   if (won) {
     $('resTitle').textContent = save.round === 4 ? 'You passed the Queen\'s Trial!' : 'Trial Won!';
-    $('resText').textContent = `${rivalName(save.round)}: "${rivalLine(save.round, 'concede')}${SEASON === 'thanksgiving' ? ' ' + pick(THANKFUL) : ''}"`;
+    $('resText').textContent = `${rivalName(save.round)}: "${rivalLine(save.round, 'concede')}${SEASON === 'thanksgiving' ? ' ' + pick(THANKFUL) : SEASON === 'valentine' ? ' ' + pick(VALENTINES) : ''}"`;
     $('resNext').textContent = save.round === 4 ? 'Claim the Crown' : 'Next Trial';
   } else {
     $('resTitle').textContent = 'So close!';
@@ -3335,9 +3578,12 @@ $('btnAgain').onclick = () => { SFX.click(); toTitle(); };
 const HOLIDAY_CHOICES = [
   ['auto', '📅', 'Auto', () => `Follows the calendar${autoSeason() ? ' (now ' + SEASONS[autoSeason()].name + ')' : ''}`],
   ['off', '☀️', 'No holiday', () => 'Regular Skyreach'],
-  ['christmas', '🎄', 'Winterfrost', () => 'Christmas'],
+  ['valentine', '💝', 'Sweetheart Skies', () => "Valentine's Day"],
+  ['easter', '🐰', 'Spring Hop', () => 'Easter'],
+  ['july4', '🎆', 'Firework Festival', () => 'Fourth of July'],
+  ['halloween', '🎃', 'Spooky Skies', () => 'Halloween'],
   ['thanksgiving', '🦃', 'Harvest Festival', () => 'Thanksgiving'],
-  ['halloween', '🎃', 'Spooky Skies', () => 'Halloween']
+  ['christmas', '🎄', 'Winterfrost', () => 'Christmas']
 ];
 function refreshSeasonUI() {
   const tag = $('seasonTag'), btn = $('btnSeason'); if (!tag || !btn) return;
